@@ -23,8 +23,15 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddApplication();
 builder.Services.AddEndpoints();
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+var connectionString = builder.Configuration.GetConnectionString("Database");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException(
+        "ConnectionStrings:Database is not configured. Run 'mise run setup' or set it via 'dotnet user-secrets' or the ConnectionStrings__Database environment variable.");
+}
+
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("Database")));
+    options.UseNpgsql(connectionString));
 builder.Services.AddScoped<IApplicationDbContext>(
     services => services.GetRequiredService<AppDbContext>());
 builder.Services.AddScoped<ICandidateListReader, PostgresCandidateListReader>();
