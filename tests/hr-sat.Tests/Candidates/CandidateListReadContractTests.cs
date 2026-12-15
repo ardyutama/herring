@@ -452,7 +452,48 @@ public abstract class CandidateListReadContractTests
             [olderEmail.Id, datedForm.Id, newerEmail.Id, undatedForm.Id]);
     }
 
-    private static CandidateListReadRequest Request(
+    [Fact]
+    public async Task US_14_candidate_list_read_preserves_counts_and_totals_when_page_has_no_rows()
+    {
+        await using var harness = await CreateHarnessAsync();
+        var seed = await CandidateListContractData.CreateAsync(
+            harness.DbContext,
+            [new ScreeningRule(3, ScreeningOperator.Equals, "no")]);
+        CandidateListContractData.AddFormCandidate(
+            harness.DbContext,
+            seed,
+            1,
+            ["Timestamp", "Kept Applicant", "kept@example.com", "Yes"]);
+        CandidateListContractData.AddFormCandidate(
+            harness.DbContext,
+            seed,
+            2,
+            ["Timestamp", "Screened Applicant", "screened@example.com", "No"]);
+        await harness.DbContext.SaveChangesAsync(CancellationToken.None);
+
+        var unmatchedFilter = await harness.Reader.ReadAsync(
+            Request(seed.Round.Id, query: "does-not-match"),
+            CancellationToken.None);
+
+        unmatchedFilter.Rows.ShouldBeEmpty();
+        unmatchedFilter.Total.ShouldBe(1);
+        unmatchedFilter.FilteredTotal.ShouldBe(0);
+        unmatchedFilter.Counts.Any.ShouldBe(1);
+        unmatchedFilter.Counts.New.ShouldBe(1);
+        unmatchedFilter.Counts.ScreenedOut.ShouldBe(1);
+
+        var pastLastPage = await harness.Reader.ReadAsync(
+            Request(seed.Round.Id, page: 3, pageSize: 10),
+            CancellationToken.None);
+
+        pastLastPage.Rows.ShouldBeEmpty();
+        pastLastPage.Total.ShouldBe(1);
+        pastLastPage.FilteredTotal.ShouldBe(1);
+        pastLastPage.Counts.Any.ShouldBe(1);
+        pastLastPage.Counts.ScreenedOut.ShouldBe(1);
+    }
+
+    protected static CandidateListReadRequest Request(
         long roundId,
         bool roundClosed = false,
         string? status = null,
@@ -492,6 +533,36 @@ public sealed class PostgresCandidateListReadContractTests(
 {
     protected override Task<CandidateListReadHarness> CreateHarnessAsync() =>
         fixture.CreateHarnessAsync();
+
+    [Fact]
+    public async Task US_17_postgres_candidate_list_read_resolves_cv_link_from_camel_case_layout_jsonb()
+    {
+        await using var harness = await CreateHarnessAsync();
+        var seed = await CandidateListContractData.CreateWithCvLinkAsync(harness.DbContext);
+        var candidate = CandidateListContractData.AddFormCandidate(
+            harness.DbContext,
+            seed,
+            1,
+            ["Timestamp", "Linked Applicant", "linked@example.com", "https://drive.example.com/cv"]);
+        await harness.DbContext.SaveChangesAsync(CancellationToken.None);
+
+        var postgresContext = (AppDbContext)harness.DbContext;
+        var camelCaseColumns =
+            """[{"ordinal":1,"role":"name"},{"ordinal":2,"role":"contactemail"},{"ordinal":3,"role":"cvlink"}]""";
+        await postgresContext.Database.ExecuteSqlAsync(
+            $"""
+            UPDATE form_layout
+            SET columns = CAST({camelCaseColumns} AS jsonb)
+            WHERE vacancy_id = {seed.Vacancy.Id}
+            """);
+
+        var result = await harness.Reader.ReadAsync(
+            Request(seed.Round.Id),
+            CancellationToken.None);
+
+        result.Rows.Single(row => row.Id == candidate.Id).CvLink
+            .ShouldBe("https://drive.example.com/cv");
+    }
 }
 
 public abstract class CandidateListReadHarness : IAsyncDisposable
