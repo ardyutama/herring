@@ -22,6 +22,7 @@ interface UseReviewShortcutsOptions {
   canPrev: Readonly<Ref<boolean>>
   canNext: Readonly<Ref<boolean>>
   busy: Readonly<Ref<boolean>>
+  reviewReadOnly: Readonly<Ref<boolean>>
   /** A form candidate's stored CV link exists; C and the header button share it. */
   canOpenCv: Readonly<Ref<boolean>>
   notesEditor: Readonly<Ref<NotesFocusHandle | null>>
@@ -81,7 +82,7 @@ export function useReviewShortcuts(options: UseReviewShortcutsOptions) {
   }
 
   async function toggleNotes() {
-    if (shortcutsHelpOpen.value) {
+    if (shortcutsHelpOpen.value || options.reviewReadOnly.value) {
       return
     }
 
@@ -127,7 +128,7 @@ export function useReviewShortcuts(options: UseReviewShortcutsOptions) {
         }
       },
       E: (event) => {
-        if (isArmed(event)) {
+        if (isArmed(event) && !options.reviewReadOnly.value) {
           options.onEditDetails()
         }
       },
@@ -144,17 +145,17 @@ export function useReviewShortcuts(options: UseReviewShortcutsOptions) {
         }
       },
       S: (event) => {
-        if (isArmed(event) && !busy.value) {
+        if (isArmed(event) && !busy.value && !options.reviewReadOnly.value) {
           void options.onDecide('shortlisted')
         }
       },
       F: (event) => {
-        if (isArmed(event) && !busy.value) {
+        if (isArmed(event) && !busy.value && !options.reviewReadOnly.value) {
           void options.onDecide('flagged')
         }
       },
       R: (event) => {
-        if (isArmed(event) && !busy.value) {
+        if (isArmed(event) && !busy.value && !options.reviewReadOnly.value) {
           void options.onDecide('rejected')
         }
       },
@@ -204,7 +205,7 @@ export function useReviewShortcuts(options: UseReviewShortcutsOptions) {
 
     requirementShortcutKeys.slice(0, requirementCount.value).forEach((shortcut, index) => {
       definitions[shortcut] = (event) => {
-        if (isArmed(event) && !busy.value) {
+        if (isArmed(event) && !busy.value && !options.reviewReadOnly.value) {
           void options.onToggleRequirement(index)
         }
       }
@@ -217,7 +218,11 @@ export function useReviewShortcuts(options: UseReviewShortcutsOptions) {
       definitions[`alt_${digit}`] = {
         usingInput: true,
         handler: () => {
-          if (shortcutsHelpOpen.value || options.outcomeDialogOpen.value) {
+          if (
+            shortcutsHelpOpen.value ||
+            options.outcomeDialogOpen.value ||
+            options.reviewReadOnly.value
+          ) {
             return
           }
           if (!isNotesFocused()) {

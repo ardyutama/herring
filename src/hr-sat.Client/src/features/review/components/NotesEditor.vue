@@ -7,12 +7,16 @@ import type { NotesSaveState } from '../useReview'
 
 const notes = defineModel<string>({ default: '' })
 
-const props = defineProps<{
-  saveState: NotesSaveState
-  savedAt: Date | null
-  /** Gates the Save button only; no visible "unsaved" label (ADR-0008 #9). */
-  dirty: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    saveState: NotesSaveState
+    savedAt: Date | null
+    /** Gates the Save button only; no visible "unsaved" label (ADR-0008 #9). */
+    dirty: boolean
+    readonly?: boolean
+  }>(),
+  { readonly: false },
+)
 
 const emit = defineEmits<{
   save: []
@@ -21,6 +25,9 @@ const emit = defineEmits<{
 const textarea = useTemplateRef<HTMLTextAreaElement>('textarea')
 
 function focus() {
+  if (props.readonly) {
+    return
+  }
   textarea.value?.focus()
 }
 
@@ -39,6 +46,9 @@ function isFocused() {
  * right after the inserted phrase.
  */
 function insertPhrase(phrase: NotePhrase) {
+  if (props.readonly) {
+    return
+  }
   const element = textarea.value
   const start = element?.selectionStart ?? notes.value.length
   const end = element?.selectionEnd ?? notes.value.length
@@ -103,6 +113,7 @@ onMounted(autogrow)
     <textarea
       ref="textarea"
       v-model="notes"
+      :readonly="props.readonly"
       :maxlength="notesMaxLength"
       rows="2"
       placeholder="Add notes about this candidate…"
@@ -118,7 +129,7 @@ onMounted(autogrow)
         color="primary"
         size="sm"
         :loading="props.saveState === 'saving'"
-        :disabled="!props.dirty || props.saveState === 'saving'"
+        :disabled="props.readonly || !props.dirty || props.saveState === 'saving'"
         @click="emit('save')"
       >
         Save notes

@@ -59,18 +59,25 @@ public sealed class ScreeningRuleSetTests
         firedRules.ShouldBe([0, 1]);
     }
 
-    [Fact]
-    public void EvaluateWithDisplay_Should_UseColumnLabelAndOperatorValue() // domain: Screened Out candidates show which Screening Rule fired
+    [Theory]
+    [InlineData(ScreeningOperator.Equals, "Tidak", " Tidak ", "Availability · equals \"Tidak\"")]
+    [InlineData(ScreeningOperator.NotEquals, "Ya", "Tidak", "Availability · not equals \"Ya\"")]
+    [InlineData(ScreeningOperator.IsEmpty, null, "   ", "Availability · is empty")]
+    [InlineData(ScreeningOperator.NotEmpty, null, "Ya", "Availability · not empty")]
+    [InlineData(ScreeningOperator.Contains, "shift", "Bersedia shift malam", "Availability · contains \"shift\"")]
+    public void EvaluateWithDisplay_Should_FormatAllOperatorsWithSpaces( // domain: Screened Out candidates show readable fired rule chips
+        ScreeningOperator screeningOperator,
+        string? ruleValue,
+        string cell,
+        string expectedDisplay)
     {
-        var ruleSet = CreateRuleSet(new ScreeningRule(3, ScreeningOperator.Equals, "Tidak"));
+        var ruleSet = CreateRuleSet(new ScreeningRule(3, screeningOperator, ruleValue));
 
         var firedRules = ruleSet.EvaluateWithDisplay(
-            ["Timestamp", "Name", "Email", " Tidak "],
+            ["Timestamp", "Name", "Email", cell],
             CreateLayout());
 
-        firedRules.ShouldHaveSingleItem().ShouldBe(new ScreeningRuleMatch(
-            0,
-            "Availability · equals \"Tidak\""));
+        firedRules.ShouldHaveSingleItem().ShouldBe(new ScreeningRuleMatch(0, expectedDisplay));
     }
 
     private static ScreeningRuleSet CreateRuleSet(params ScreeningRule[] rules)

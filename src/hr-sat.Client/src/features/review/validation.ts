@@ -2,6 +2,7 @@
 export const notesMaxLength = 4000
 export const candidateNameMaxLength = 300
 export const candidateEmailMaxLength = 320
+export const candidatePhoneMaxLength = 100
 
 export function notesValidationError(notes: string): string | null {
   if (notes.length > notesMaxLength) {
@@ -13,11 +14,13 @@ export function notesValidationError(notes: string): string | null {
 export interface CandidateDetailsValidationErrors {
   fullName?: string
   contactEmail?: string
+  contactPhone?: string
 }
 
 export function candidateDetailsValidationErrors(
   fullName: string,
   contactEmail: string,
+  contactPhone = '',
 ): CandidateDetailsValidationErrors {
   const errors: CandidateDetailsValidationErrors = {}
   if (fullName.trim().length === 0) {
@@ -33,6 +36,10 @@ export function candidateDetailsValidationErrors(
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim())
   ) {
     errors.contactEmail = 'Enter a valid email address.'
+  }
+
+  if (contactPhone.trim().length > candidatePhoneMaxLength) {
+    errors.contactPhone = `Phone must be ${candidatePhoneMaxLength} characters or fewer.`
   }
 
   return errors

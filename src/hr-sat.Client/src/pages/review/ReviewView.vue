@@ -47,6 +47,7 @@ const {
   loadError,
   viewState,
   isRoundClosed,
+  isReviewReadOnly,
   candidateDetailsWarning,
   conflictWarning,
   position,
@@ -191,6 +192,9 @@ async function onDecide(status: CandidateReviewStatus) {
 }
 
 function onDetailsSave(payload: CandidateDetailsPayload) {
+  if (isReviewReadOnly.value) {
+    return
+  }
   void updateDetails(payload)
 }
 
@@ -222,16 +226,25 @@ async function onConfirmOutcome(note: string) {
 }
 
 function onRequirementToggle(requirementId: number, confirmed: boolean) {
+  if (isReviewReadOnly.value) {
+    return
+  }
   void updateRequirementReview(requirementId, confirmed)
 }
 
 // Phrase chips (and their Alt+digit shortcut) edit the Notes draft only;
 // the usual commit paths (Save, N/Escape, decision-as-commit) still persist.
 function onNotePhraseInsert(phrase: NotePhrase) {
+  if (isReviewReadOnly.value) {
+    return
+  }
   notesEditor.value?.insertPhrase(phrase)
 }
 
 function onNotePhraseShortcut(index: number) {
+  if (isReviewReadOnly.value) {
+    return
+  }
   const phrase = notePhraseByIndex(index)
   if (phrase) {
     onNotePhraseInsert(phrase)
@@ -263,13 +276,18 @@ useReviewShortcuts({
   canPrev,
   canNext,
   busy: deciding,
+  reviewReadOnly: isReviewReadOnly,
   canOpenCv,
   notesEditor,
   sourceEmailPanel,
   shortcutsHelpOpen,
   requirementCount,
   outcomeDialogOpen,
-  onEditDetails: () => candidateDetailsPanel.value?.focusEditing(),
+  onEditDetails: () => {
+    if (!isReviewReadOnly.value) {
+      candidateDetailsPanel.value?.focusEditing()
+    }
+  },
   onOpenCv: openCv,
   onPrev,
   onNext,
@@ -381,6 +399,7 @@ watch(outcomeDialogOpen, (open) => {
             :reviews="candidate.requirementReviews"
             :saving-requirement-id="savingRequirementId"
             :error="requirementError"
+            :readonly="isReviewReadOnly"
             @toggle="onRequirementToggle"
           />
           <PriorApplicationNotice :applications="candidate.priorApplications" />
@@ -389,6 +408,7 @@ watch(outcomeDialogOpen, (open) => {
             :candidate="candidate"
             :saving="savingDetails"
             :error="detailsError"
+            :readonly="isReviewReadOnly"
             @save="onDetailsSave"
           />
           <!-- The source email is email-variant evidence; form candidates have
@@ -408,9 +428,10 @@ watch(outcomeDialogOpen, (open) => {
             :save-state="notesSaveState"
             :saved-at="notesSavedAt"
             :dirty="notesDirty"
+            :readonly="isReviewReadOnly"
             @save="saveNotes"
           >
-            <NotePhraseChips @insert="onNotePhraseInsert" />
+            <NotePhraseChips :disabled="isReviewReadOnly" @insert="onNotePhraseInsert" />
           </NotesEditor>
         </div>
 

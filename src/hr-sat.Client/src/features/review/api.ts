@@ -31,6 +31,7 @@ export interface CandidateDetails {
   screening: CandidateScreening | null
   fullName: string | null
   contactEmail: string | null
+  contactPhone: string | null
   notes: string | null
   requirementReviews: CandidateRequirementReview[]
   sourceSenderName: string | null
@@ -59,6 +60,7 @@ export interface CandidateRequirementReview {
 export interface CandidateDetailsPayload {
   fullName: string
   contactEmail: string
+  contactPhone: string | null
 }
 
 export interface ReviewDecisionPayload {
@@ -78,6 +80,7 @@ function candidatePath(vacancyId: string, roundId: string, candidateId: number):
 function normalizeCandidateDetails(details: CandidateDetails): CandidateDetails {
   return {
     ...details,
+    contactPhone: details.contactPhone ?? null,
     priorApplications: details.priorApplications ?? [],
     screening: details.screening ?? null,
     formResponses: details.formResponses ?? [],

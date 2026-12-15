@@ -11,8 +11,9 @@ const props = withDefaults(
     candidate: CandidateDetails
     saving?: boolean
     error?: string | null
+    readonly?: boolean
   }>(),
-  { saving: false, error: null },
+  { saving: false, error: null, readonly: false },
 )
 
 const emit = defineEmits<{
@@ -22,6 +23,7 @@ const emit = defineEmits<{
 const editing = shallowRef(false)
 const draftFullName = shallowRef('')
 const draftContactEmail = shallowRef('')
+const draftContactPhone = shallowRef('')
 const fullNameInput = useTemplateRef<HTMLInputElement>('fullNameInput')
 
 const hireOutcomeLabels: Record<Exclude<CandidateHireOutcome, 'none'>, string> = {
@@ -39,14 +41,23 @@ const hireOutcomeColors: Record<Exclude<CandidateHireOutcome, 'none'>, 'success'
 function resetDraft() {
   draftFullName.value = props.candidate.fullName ?? props.candidate.sourceSenderName ?? ''
   draftContactEmail.value = props.candidate.contactEmail ?? props.candidate.sourceSenderEmail ?? ''
+  draftContactPhone.value = props.candidate.contactPhone ?? ''
 }
 
 watch(() => props.candidate.id, resetDraft, { immediate: true })
 watch(
-  () => [props.candidate.fullName, props.candidate.contactEmail],
+  () => [props.candidate.fullName, props.candidate.contactEmail, props.candidate.contactPhone],
   () => {
     if (!editing.value) {
       resetDraft()
+    }
+  },
+)
+watch(
+  () => props.readonly,
+  (readonly) => {
+    if (readonly && editing.value) {
+      cancelEditing()
     }
   },
 )
@@ -60,18 +71,28 @@ watch(
 )
 
 const validationErrors = computed(() =>
-  candidateDetailsValidationErrors(draftFullName.value, draftContactEmail.value),
+  candidateDetailsValidationErrors(
+    draftFullName.value,
+    draftContactEmail.value,
+    draftContactPhone.value,
+  ),
 )
 const promotionHistory = computed(() =>
   formatPromotionHistory(props.candidate.promotedFromRoundNumber, props.candidate.promotedAt),
 )
 
 function startEditing() {
+  if (props.readonly) {
+    return
+  }
   resetDraft()
   editing.value = true
 }
 
 function focusEditing() {
+  if (props.readonly) {
+    return
+  }
   if (!editing.value) {
     startEditing()
   }
@@ -85,13 +106,20 @@ function cancelEditing() {
 }
 
 function submit() {
-  if (validationErrors.value.fullName || validationErrors.value.contactEmail) {
+  if (
+    props.readonly ||
+    validationErrors.value.fullName ||
+    validationErrors.value.contactEmail ||
+    validationErrors.value.contactPhone
+  ) {
     return
   }
 
+  const trimmedPhone = draftContactPhone.value.trim()
   emit('save', {
     fullName: draftFullName.value.trim(),
     contactEmail: draftContactEmail.value.trim(),
+    contactPhone: trimmedPhone.length > 0 ? trimmedPhone : null,
   })
 }
 
@@ -117,7 +145,7 @@ defineExpose({ focusEditing })
         </UBadge>
       </div>
       <UButton
-        v-if="!editing"
+        v-if="!editing && !props.readonly"
         color="neutral"
         variant="ghost"
         size="sm"
@@ -167,6 +195,22 @@ defineExpose({ focusEditing })
           {{ validationErrors.contactEmail }}
         </span>
       </label>
+      <label class="flex flex-col gap-1.5 text-sm">
+        <span class="font-medium text-highlighted">
+          Phone <span class="font-normal text-muted">(optional)</span>
+        </span>
+        <input
+          v-model="draftContactPhone"
+          type="tel"
+          autocomplete="tel"
+          maxlength="100"
+          aria-label="Candidate phone"
+          class="min-h-10 rounded-xl border border-default bg-default px-3 py-2 text-sm text-highlighted outline-none focus:border-primary"
+        />
+        <span v-if="validationErrors.contactPhone" class="text-xs text-error">
+          {{ validationErrors.contactPhone }}
+        </span>
+      </label>
       <div class="flex justify-end gap-2">
         <UButton type="button" color="neutral" variant="ghost" :disabled="props.saving" @click="cancelEditing">
           Cancel
@@ -190,6 +234,11 @@ defineExpose({ focusEditing })
           <UIcon name="i-lucide-mail" class="size-4 shrink-0" aria-hidden="true" />
           <dt class="sr-only">Email</dt>
           <dd class="m-0 truncate">{{ candidate.contactEmail ?? 'Not saved' }}</dd>
+        </div>
+        <div v-if="candidate.contactPhone" class="flex items-center gap-2 text-sm text-muted">
+          <UIcon name="i-lucide-phone" class="size-4 shrink-0" aria-hidden="true" />
+          <dt class="sr-only">Phone</dt>
+          <dd class="m-0 truncate">{{ candidate.contactPhone }}</dd>
         </div>
       </dl>
       <p v-if="!candidate.fullName || !candidate.contactEmail" class="mt-3 text-sm text-muted">

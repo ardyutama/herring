@@ -4,12 +4,16 @@ import type { CandidateRequirementReview } from '../api'
 import { requirementShortcutKeys } from '../useReviewShortcuts'
 import type { VacancyRequirement } from '@/features/vacancies/api'
 
-const props = defineProps<{
-  requirements: VacancyRequirement[]
-  reviews: CandidateRequirementReview[]
-  savingRequirementId: number | null
-  error: string | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    requirements: VacancyRequirement[]
+    reviews: CandidateRequirementReview[]
+    savingRequirementId: number | null
+    error: string | null
+    readonly?: boolean
+  }>(),
+  { readonly: false },
+)
 
 const emit = defineEmits<{
   toggle: [requirementId: number, confirmed: boolean]
@@ -64,11 +68,12 @@ function shortcutFor(index: number): string | undefined {
           <input
             type="checkbox"
             :checked="isConfirmed(toRequirementId(requirement.id))"
-            :disabled="savingRequirementId === toRequirementId(requirement.id)"
+            :disabled="props.readonly || savingRequirementId === toRequirementId(requirement.id)"
             :aria-label="`Confirm ${requirement.phrase} requirement`"
             :aria-keyshortcuts="shortcutFor(index)"
             class="size-4 shrink-0 accent-primary"
             @change="
+              !props.readonly &&
               emit(
                 'toggle',
                 toRequirementId(requirement.id),

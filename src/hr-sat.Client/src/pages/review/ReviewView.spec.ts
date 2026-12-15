@@ -95,6 +95,7 @@ function candidateDetails(id: number, overrides: Record<string, unknown> = {}) {
     priorApplications: [],
     fullName: name,
     contactEmail: `candidate${id}@mail.com`,
+    contactPhone: null,
     notes: null,
     requirementReviews: [
       { requirementId: 11, confirmed: id === 1 },
@@ -221,8 +222,10 @@ function stubApi(
       return Promise.resolve(
         jsonResponse(
           candidateDetails(id, {
+            ...options.details?.[id],
             fullName: body?.fullName,
             contactEmail: body?.contactEmail,
+            contactPhone: body?.contactPhone ?? null,
           }),
         ),
       )
@@ -891,6 +894,7 @@ describe('ReviewView', () => {
     expect(detailsRequest?.body).toEqual({
       fullName: 'Updated Jane',
       contactEmail: 'updated.jane@mail.com',
+      contactPhone: null,
     })
     wrapper.unmount()
   })
@@ -1350,9 +1354,90 @@ describe('ReviewView', () => {
     expect(detailsRequest?.body).toEqual({
       fullName: 'Jane Updated',
       contactEmail: 'jane.updated@mail.com',
+      contactPhone: null,
     })
     expect(wrapper.text()).toContain('Jane Updated')
     expect(wrapper.text()).toContain('jane.updated@mail.com')
+    wrapper.unmount()
+  })
+
+  it('US-17: editing candidate name preserves a pre-filled contact phone', async () => {
+    const { requests } = stubApi({
+      details: {
+        1: formCandidateDetails(1, { contactPhone: '+62 812-3456-7890' }),
+      },
+    })
+    const { wrapper } = await mountReview()
+    await flushPromises()
+
+    const detailsSection = wrapper.find('section[aria-label="Candidate details"]')
+    expect(detailsSection.text()).toContain('+62 812-3456-7890')
+
+    await findButton(wrapper, 'Edit').trigger('click')
+    const phoneInput = wrapper.find('input[aria-label="Candidate phone"]')
+    expect((phoneInput.element as HTMLInputElement).value).toBe('+62 812-3456-7890')
+
+    await wrapper.find('input[aria-label="Candidate name"]').setValue('Siti Rahma Putri')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    const detailsRequest = requests.find(
+      (request) => request.method === 'PUT' && request.url.endsWith('/candidates/1/details'),
+    )
+    expect(detailsRequest?.body).toEqual({
+      fullName: 'Siti Rahma Putri',
+      contactEmail: 'siti@example.com',
+      contactPhone: '+62 812-3456-7890',
+    })
+    expect(detailsSection.text()).toContain('Siti Rahma Putri')
+    expect(detailsSection.text()).toContain('+62 812-3456-7890')
+    wrapper.unmount()
+  })
+
+  it('US-17: HR can edit, validate, and clear contact phone in candidate details', async () => {
+    const { requests } = stubApi({
+      details: { 1: candidateDetails(1, { contactPhone: '+62 811-0000' }) },
+    })
+    const { wrapper } = await mountReview()
+    await flushPromises()
+
+    await findButton(wrapper, 'Edit').trigger('click')
+    const phoneInput = wrapper.find('input[aria-label="Candidate phone"]')
+
+    await phoneInput.setValue('9'.repeat(101))
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Phone must be 100 characters or fewer.')
+    expect(requests.some((request) => request.url.endsWith('/details'))).toBe(false)
+
+    await phoneInput.setValue('  +62 813-9999  ')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(
+      requests.find((request) => request.url.endsWith('/candidates/1/details'))?.body,
+    ).toEqual({
+      fullName: 'Jane Doe',
+      contactEmail: 'candidate1@mail.com',
+      contactPhone: '+62 813-9999',
+    })
+    expect(wrapper.find('section[aria-label="Candidate details"]').text()).toContain('+62 813-9999')
+
+    await findButton(wrapper, 'Edit').trigger('click')
+    await wrapper.find('input[aria-label="Candidate phone"]').setValue('   ')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    const detailsRequests = requests.filter((request) =>
+      request.url.endsWith('/candidates/1/details'),
+    )
+    expect(detailsRequests.at(-1)?.body).toEqual({
+      fullName: 'Jane Doe',
+      contactEmail: 'candidate1@mail.com',
+      contactPhone: null,
+    })
+    expect(wrapper.find('section[aria-label="Candidate details"]').text()).not.toContain('+62 813-9999')
     wrapper.unmount()
   })
 
@@ -1397,10 +1482,13 @@ describe('ReviewView', () => {
   })
 
   it('domain: a closed round keeps the review workspace readable but read-only', async () => {
-    stubApi({
+    const { requests } = stubApi({
       vacancy: vacancyDetails({
         rounds: [openRound({ status: 'closed', closedAt: '2026-09-05T00:00:00Z' })],
       }),
+      details: {
+        1: candidateDetails(1, { reviewStatus: 'shortlisted', notes: 'Existing note' }),
+      },
     })
     const { wrapper } = await mountReview()
     await flushPromises()
@@ -1410,6 +1498,48 @@ describe('ReviewView', () => {
     expect(wrapper.text()).toContain('Review data is read-only')
     expect(wrapper.text()).toContain('Jane Doe')
     expect(wrapper.text()).toContain('1 / 3 confirmed')
+
+    // Candidate details edit button and E shortcut are unavailable.
+    expect(hasButton(wrapper, 'Edit')).toBe(false)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }))
+    await flushPromises()
+    expect(wrapper.find('form').exists()).toBe(false)
+
+    // Note phrase chips are disabled and Alt+1..3 stay inert even when Notes is focused.
+    const phraseButtons = wrapper.findAll('[aria-label="Note phrases"] button')
+    expect(phraseButtons.length).toBeGreaterThan(0)
+    for (const button of phraseButtons) {
+      expect(button.attributes('disabled')).toBeDefined()
+      await button.trigger('click')
+    }
+
+    const notes = wrapper.find('textarea[aria-label="Candidate notes"]')
+    const notesElement = notes.element as HTMLTextAreaElement
+    expect(notes.attributes('readonly')).toBeDefined()
+    expect(findButton(wrapper, 'Save notes').attributes('disabled')).toBeDefined()
+
+    notesElement.focus()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', code: 'Digit1', altKey: true }))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '3', code: 'Digit3', altKey: true }))
+    await flushPromises()
+    expect(notesElement.value).toBe('Existing note')
+
+    // Requirement checkboxes and review decision/requirement shortcuts are disabled.
+    const checkboxes = wrapper.findAll('section[aria-label="Manual requirement review"] input[type="checkbox"]')
+    for (const checkbox of checkboxes) {
+      expect(checkbox.attributes('disabled')).toBeDefined()
+    }
+    notesElement.blur()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '1' }))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r' }))
+    await flushPromises()
+
+    expect(requests.some((request) => request.method === 'PUT')).toBe(false)
+
+    // Hire outcome remains enabled because the vacancy is still open.
+    expect(wrapper.find('[aria-label="Hire outcomes"]').exists()).toBe(true)
+    const outcomeTrigger = wrapper.find('[aria-label="Set hire outcome"]')
+    expect(outcomeTrigger.attributes('disabled')).toBeUndefined()
     wrapper.unmount()
   })
 

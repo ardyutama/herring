@@ -87,10 +87,13 @@ export function useReview(
     () => candidate.value !== null && notes.value !== (candidate.value.notes ?? ''),
   )
 
-  // A closed round freezes all review data (notes, status, requirement reviews,
-  // details) — the workspace stays readable but stops mutating.
+  // A closed round or closed vacancy freezes all review data (notes, status,
+  // requirement reviews, details) — the workspace stays readable but stops mutating.
   const isRoundClosed = computed(
     () => vacancy.value?.rounds.find((round) => String(round.id) === roundId.value)?.status === 'closed',
+  )
+  const isReviewReadOnly = computed(
+    () => isRoundClosed.value || vacancy.value?.status === 'closed',
   )
   const canSetHireOutcome = computed(
     () => vacancy.value?.status === 'open' && candidate.value?.reviewStatus === 'shortlisted',
@@ -350,7 +353,7 @@ export function useReview(
   /** Commits pending notes. Returns false when the save failed or was invalid. */
   async function saveNotes(): Promise<boolean> {
     const current = candidate.value
-    if (!current || !notesDirty.value) {
+    if (!current || !notesDirty.value || isReviewReadOnly.value) {
       return true
     }
     if (notesValidationError(notes.value) !== null) {
@@ -486,6 +489,7 @@ export function useReview(
     loadError,
     viewState,
     isRoundClosed,
+    isReviewReadOnly,
     candidateDetailsWarning,
     conflictWarning,
     position,

@@ -7,9 +7,23 @@ import { notePhraseGroups, type NotePhrase } from '../notePhrases'
  * at the caret. Click is the primary path; Alt+<chip number> fires while
  * Notes is focused — the kbd hint advertises it (ADR-0008 #8).
  */
+const props = withDefaults(
+  defineProps<{
+    disabled?: boolean
+  }>(),
+  { disabled: false },
+)
+
 const emit = defineEmits<{
   insert: [phrase: NotePhrase]
 }>()
+
+function onInsert(phrase: NotePhrase) {
+  if (props.disabled) {
+    return
+  }
+  emit('insert', phrase)
+}
 </script>
 
 <template>
@@ -26,8 +40,9 @@ const emit = defineEmits<{
         size="xs"
         color="neutral"
         variant="soft"
+        :disabled="props.disabled"
         :title="`Press Alt+${phrase.index} while Notes is focused`"
-        @click="emit('insert', phrase)"
+        @click="onInsert(phrase)"
       >
         {{ phrase.text }}
         <kbd
