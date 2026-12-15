@@ -77,7 +77,7 @@ internal static class FormImportPipeline
             .ToListAsync(cancellationToken);
         var currentResponsesByKey = currentRoundResponses
             .GroupBy(item => item.Response.IdentityKey!, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.Single(), StringComparer.Ordinal);
+            .ToDictionary(group => group.Key, group => SelectCurrentResponse(group), StringComparer.Ordinal);
         var identityKeys = parsedCsv.Rows
             .Select(row => row.IdentityKey)
             .Where(key => key is not null)
@@ -95,7 +95,8 @@ internal static class FormImportPipeline
                 pair => pair.Key,
                 pair => new CurrentFormResponseState(
                     pair.Value.Candidate.Id,
-                    pair.Value.Response.FormTimestampParsed),
+                    pair.Value.Response.FormTimestampParsed,
+                    pair.Value.Response.Cells),
                 StringComparer.Ordinal),
             priorApplicationsByKey);
 
@@ -249,6 +250,14 @@ internal static class FormImportPipeline
         row.FormTimestampParsed,
         row.IdentityKey,
         importedAt);
+
+    private static CurrentFormResponse SelectCurrentResponse(
+        IEnumerable<CurrentFormResponse> responses) =>
+        responses
+            .OrderByDescending(item => item.Response.FormTimestampParsed)
+            .ThenByDescending(item => item.Response.ImportedAt)
+            .ThenByDescending(item => item.Candidate.Id)
+            .First();
 
     private sealed record CurrentFormResponse(
         CandidateFormResponse Response,

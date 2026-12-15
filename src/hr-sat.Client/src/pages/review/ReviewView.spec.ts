@@ -1826,6 +1826,45 @@ describe('ReviewView', () => {
       wrapper.unmount()
     })
 
+    it.each(['Belum ada', 'javascript:alert(1)', 'data:text/html,hi', 'ftp://example.com/cv'])(
+      'US-17: non-http(s) CV link cell %s renders a disabled "No CV link" button and keeps C inert',
+      async (unsafeCell) => {
+        const windowOpen = vi.spyOn(window, 'open').mockImplementation(() => null)
+        stubApi({
+          details: {
+            1: formCandidateDetails(1, {
+              formResponses: [
+                formResponse([
+                  '2026-09-12T09:58:00Z',
+                  'Joko',
+                  'joko@example.com',
+                  unsafeCell,
+                  '2 years',
+                  'Operator',
+                ]),
+              ],
+            }),
+          },
+          formLayout: formLayoutDto(),
+        })
+        const { wrapper } = await mountReview()
+        await flushPromises()
+
+        const noCvLink = wrapper
+          .findAll('button')
+          .find((button) => button.text().includes('No CV link'))
+        expect(noCvLink, 'a disabled "No CV link" button').toBeDefined()
+        expect(noCvLink?.attributes('disabled')).toBeDefined()
+        expect(wrapper.find('a[aria-keyshortcuts="C"]').exists()).toBe(false)
+
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c' }))
+        await flushPromises()
+        expect(windowOpen).not.toHaveBeenCalled()
+        windowOpen.mockRestore()
+        wrapper.unmount()
+      },
+    )
+
     it('domain: a Resubmitted candidate is flagged in the review header', async () => {
       stubApi({
         details: { 1: formCandidateDetails(1, { isResubmitted: true }) },

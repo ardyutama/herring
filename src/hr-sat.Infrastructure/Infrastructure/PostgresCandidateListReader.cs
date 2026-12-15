@@ -2,6 +2,7 @@ using System.Data;
 using System.Data.Common;
 using System.Text.Json;
 using hr_sat.Application.Abstractions.Data;
+using hr_sat.Domain.Candidates;
 using hr_sat.Domain.Vacancies;
 using hr_sat.Domain.Vacancies.FormLayouts;
 using Microsoft.EntityFrameworkCore;
@@ -213,7 +214,7 @@ public sealed class PostgresCandidateListReader(AppDbContext dbContext)
                 reader.GetInt32(11),
                 reader.GetString(12),
                 reader.GetBoolean(13),
-                ReadNullableString(reader, 14),
+                Candidate.NormalizeCvLink(ReadNullableString(reader, 14)),
                 reader.GetBoolean(15),
                 firedRules));
         }

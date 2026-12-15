@@ -374,13 +374,71 @@ public sealed class CandidateDomainTests
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
-    public void Domain_cv_link_is_null_when_the_bound_cell_is_empty_or_whitespace(string cell)
+    [InlineData("Belum ada")]
+    [InlineData("drive.google.com/file/d/123")]
+    [InlineData("/relative/cv.pdf")]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("  JAVASCRIPT:alert(1)  ")]
+    [InlineData("data:text/html,<script>alert(1)</script>")]
+    [InlineData("ftp://example.com/cv.pdf")]
+    [InlineData("file:///etc/passwd")]
+    [InlineData("https:example.com/cv")]
+    [InlineData("https:///path")]
+    [InlineData("https://example.com/my cv")]
+    public void Domain_cv_link_is_null_when_the_bound_cell_is_empty_or_not_an_http_url(string cell)
     {
         var candidate = CreateFormCandidate(
             ["Timestamp", "Applicant", "person@example.com", cell],
             parsed: null);
 
         candidate.CvLink(CreateCvLinkLayout()).ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("http://example.com/cv.pdf", "http://example.com/cv.pdf")]
+    [InlineData("  HTTPS://drive.example.com/file/d/abc/view  ", "HTTPS://drive.example.com/file/d/abc/view")]
+    public void Domain_cv_link_accepts_absolute_http_and_https_urls(string cell, string expected)
+    {
+        var candidate = CreateFormCandidate(
+            ["Timestamp", "Applicant", "person@example.com", cell],
+            parsed: null);
+
+        candidate.CvLink(CreateCvLinkLayout()).ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("0812-3456-7890", "081234567890")]
+    [InlineData("+62 812 3456 7890", "6281234567890")]
+    [InlineData("+62 (812) 3456-7890", "6281234567890")]
+    [InlineData("(021) 555-1234", "0215551234")]
+    [InlineData("0812.3456.7890", "081234567890")]
+    [InlineData("  +62812345678901  ", "62812345678901")]
+    public void Domain_form_identity_detects_phone_shaped_cells_when_no_email_exists(
+        string phoneCell,
+        string expectedKey)
+    {
+        var key = CandidateFormIdentity.Detect(["18/09/2026 08:15:00", "Siti", phoneCell]);
+
+        key.ShouldBe(expectedKey);
+    }
+
+    [Theory]
+    [InlineData("6.000.000-7.000.000/month")]
+    [InlineData("5.000.000-6.000.000")]
+    [InlineData("5.000.000 - 6.000.000")]
+    [InlineData("10.000.000")]
+    [InlineData("5000000-6000000")]
+    [InlineData("2020-2024")]
+    [InlineData("18-09-2026")]
+    [InlineData("2026-09-18")]
+    [InlineData("https://drive.google.com/file/d/1234567890/view")]
+    [InlineData("3171012345678901")]
+    [InlineData("1234567")]
+    public void Domain_form_identity_ignores_non_phone_numeric_cells(string nonPhoneCell)
+    {
+        var key = CandidateFormIdentity.Detect(["18/09/2026 08:15:00", "Siti", nonPhoneCell]);
+
+        key.ShouldBeNull();
     }
 
     [Fact]

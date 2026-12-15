@@ -42,15 +42,19 @@ internal sealed record FormImportPlan(
                 continue;
             }
 
-            var freshRows = groupRows
+            var candidateRows = groupRows
                 .Where(row => IsLater(row.FormTimestampParsed, current.FormTimestampParsed))
                 .ToList();
-            if (freshRows.Count == 0)
+            if (candidateRows.Count == 0 ||
+                CellsEqual(FindLatest(candidateRows).Cells, current.Cells))
             {
                 skippedOutdated += groupRows.Count;
                 continue;
             }
 
+            var freshRows = candidateRows
+                .Where(row => !CellsEqual(row.Cells, current.Cells))
+                .ToList();
             groups.Add(new UpdateFormCandidatePlan(identityKey, InMutationOrder(freshRows)));
             skippedOutdated += groupRows.Count - freshRows.Count;
             if (priorApplicationsByKey.TryGetValue(identityKey, out var matches) &&
@@ -120,6 +124,9 @@ internal sealed record FormImportPlan(
 
         return true;
     }
+
+    private static bool CellsEqual(IReadOnlyList<string> left, IReadOnlyList<string> right) =>
+        left.SequenceEqual(right, StringComparer.Ordinal);
 }
 
 internal abstract record FormImportGroupPlan;
@@ -133,4 +140,5 @@ internal sealed record UpdateFormCandidatePlan(
 
 internal sealed record CurrentFormResponseState(
     long CandidateId,
-    DateTimeOffset? FormTimestampParsed);
+    DateTimeOffset? FormTimestampParsed,
+    IReadOnlyList<string> Cells);

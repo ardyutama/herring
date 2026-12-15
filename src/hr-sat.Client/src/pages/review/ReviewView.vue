@@ -2,7 +2,7 @@
 import { computed, shallowRef, toRef, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@nuxt/ui/composables/useToast'
-import { candidateDisplayName } from '@/features/candidates/format'
+import { candidateDisplayName, normalizeCvLink } from '@/features/candidates/format'
 import ReviewHeader from '@/features/review/components/ReviewHeader.vue'
 import RequirementsPanel from '@/features/review/components/RequirementsPanel.vue'
 import CandidateDetailsPanel from '@/features/review/components/CandidateDetailsPanel.vue'
@@ -101,7 +101,7 @@ const {
 const canOpenCv = computed(() => cvLink.value !== null)
 
 function openCv() {
-  const link = cvLink.value
+  const link = normalizeCvLink(cvLink.value)
   if (link !== null) {
     window.open(link, '_blank', 'noopener')
   }

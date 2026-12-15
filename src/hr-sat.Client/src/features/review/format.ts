@@ -1,5 +1,6 @@
 import type { CandidateDetails, CandidateFormResponse, PriorApplication } from './api'
 import type { FormLayoutDto } from '@/features/form-layout/api'
+import { normalizeCvLink } from '@/features/candidates/format'
 import { truncateHeader } from '@/features/form-layout/format'
 
 /** HH:MM in the user's locale, 24-hour — for the notes "Saved HH:MM" whisper. */
@@ -94,9 +95,9 @@ export function formAnswerRows(
 
 /**
  * The form candidate's CV link: the current response's cell under the layout's
- * CV Link ordinal, trimmed; null when unbound, empty, or not a form candidate's
- * evidence. Mirrors the domain's Candidate.CvLink — the client never re-parses
- * the raw row beyond this read.
+ * CV Link ordinal, validated as an absolute http(s) URL; null when unbound,
+ * empty, invalid, or not a form candidate's evidence. Mirrors the domain's
+ * Candidate.CvLink — the client never re-parses the raw row beyond this read.
  */
 export function formCvLink(
   layout: FormLayoutDto | null,
@@ -107,8 +108,7 @@ export function formCvLink(
     return null
   }
 
-  const value = response.cells[ordinal]?.trim()
-  return value ? value : null
+  return normalizeCvLink(response.cells[ordinal])
 }
 
 /** The form Timestamp as system data: parsed when possible, else the raw cell text. */

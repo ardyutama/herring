@@ -413,7 +413,8 @@ public sealed class Candidate : Entity
     /// <summary>
     /// The form-sourced candidate's CV link, read from the current Form Response through
     /// the layout's CV Link ordinal. Null for email candidates, when no layout/role is
-    /// bound, or when the cell is empty — never throws on a short row.
+    /// bound, or when the cell is empty or not an absolute http(s) URL — never throws on
+    /// a short row.
     /// </summary>
     public string? CvLink(FormLayout? layout)
     {
@@ -426,8 +427,36 @@ public sealed class Candidate : Entity
         var value = currentResponse is null
             ? null
             : ReadCell(currentResponse.Cells, layout.GetColumnOrdinal(FormLayoutRole.CvLink));
+        return NormalizeCvLink(value);
+    }
+
+    public static string? NormalizeCvLink(string? value)
+    {
         var trimmed = value?.Trim();
-        return string.IsNullOrEmpty(trimmed) ? null : trimmed;
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return null;
+        }
+
+        if (!trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+            !trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        foreach (var ch in trimmed)
+        {
+            if (char.IsWhiteSpace(ch) || char.IsControl(ch))
+            {
+                return null;
+            }
+        }
+
+        return Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) &&
+            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) &&
+            !string.IsNullOrWhiteSpace(uri.Host)
+            ? trimmed
+            : null;
     }
 
     private static string? ReadCell(

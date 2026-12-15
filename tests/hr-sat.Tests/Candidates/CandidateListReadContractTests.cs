@@ -322,7 +322,7 @@ public abstract class CandidateListReadContractTests
     }
 
     [Fact]
-    public async Task US_17_candidate_list_read_resolves_the_cv_link_with_trim_empty_and_email_edges()
+    public async Task US_17_candidate_list_read_resolves_the_cv_link_with_trim_empty_invalid_and_email_edges()
     {
         await using var harness = await CreateHarnessAsync();
         var seed = await CandidateListContractData.CreateWithCvLinkAsync(harness.DbContext);
@@ -331,20 +331,40 @@ public abstract class CandidateListReadContractTests
             seed,
             1,
             ["Timestamp", "Linked Applicant", "linked@example.com", "  https://drive.example.com/cv  "]);
-        var whitespace = CandidateListContractData.AddFormCandidate(
+        var httpLinked = CandidateListContractData.AddFormCandidate(
             harness.DbContext,
             seed,
             2,
+            ["Timestamp", "Http Applicant", "http@example.com", "http://drive.example.com/cv"]);
+        var whitespace = CandidateListContractData.AddFormCandidate(
+            harness.DbContext,
+            seed,
+            3,
             ["Timestamp", "Whitespace Applicant", "whitespace@example.com", "   "]);
         var empty = CandidateListContractData.AddFormCandidate(
             harness.DbContext,
             seed,
-            3,
+            4,
             ["Timestamp", "Empty Applicant", "empty@example.com", ""]);
+        var freeText = CandidateListContractData.AddFormCandidate(
+            harness.DbContext,
+            seed,
+            5,
+            ["Timestamp", "Free Text Applicant", "freetext@example.com", "Belum ada"]);
+        var javascriptScheme = CandidateListContractData.AddFormCandidate(
+            harness.DbContext,
+            seed,
+            6,
+            ["Timestamp", "Script Applicant", "script@example.com", "javascript:alert(1)"]);
+        var ftpScheme = CandidateListContractData.AddFormCandidate(
+            harness.DbContext,
+            seed,
+            7,
+            ["Timestamp", "Ftp Applicant", "ftp@example.com", "ftp://files.example.com/cv.pdf"]);
         var email = CandidateListContractData.AddEmailCandidate(
             harness.DbContext,
             seed,
-            4,
+            8,
             new DateTimeOffset(2026, 8, 20, 12, 0, 0, TimeSpan.Zero));
         await harness.DbContext.SaveChangesAsync(CancellationToken.None);
 
@@ -354,8 +374,13 @@ public abstract class CandidateListReadContractTests
 
         result.Rows.Single(row => row.Id == linked.Id).CvLink
             .ShouldBe("https://drive.example.com/cv");
+        result.Rows.Single(row => row.Id == httpLinked.Id).CvLink
+            .ShouldBe("http://drive.example.com/cv");
         result.Rows.Single(row => row.Id == whitespace.Id).CvLink.ShouldBeNull();
         result.Rows.Single(row => row.Id == empty.Id).CvLink.ShouldBeNull();
+        result.Rows.Single(row => row.Id == freeText.Id).CvLink.ShouldBeNull();
+        result.Rows.Single(row => row.Id == javascriptScheme.Id).CvLink.ShouldBeNull();
+        result.Rows.Single(row => row.Id == ftpScheme.Id).CvLink.ShouldBeNull();
         result.Rows.Single(row => row.Id == email.Id).CvLink.ShouldBeNull();
     }
 

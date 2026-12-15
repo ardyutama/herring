@@ -701,6 +701,57 @@ describe('VacancyDetailView · candidate list', () => {
     wrapper.unmount()
   })
 
+  it('US-14: form candidates only render clickable CV links for valid http(s) URLs', async () => {
+    stubFetch(
+      () => vacancyDetails(),
+      (url) => {
+        if (url.includes('/rounds/1/candidates')) {
+          return Promise.resolve(
+            jsonResponse(
+              pagedCandidates([
+                candidateSummary(1, {
+                  fullName: 'Siti Valid',
+                  intakeSource: 'form',
+                  cvDocumentCount: 0,
+                  cvLink: 'https://drive.google.com/file/d/abc/view',
+                }),
+                candidateSummary(2, {
+                  fullName: 'Budi FreeText',
+                  intakeSource: 'form',
+                  cvDocumentCount: 0,
+                  cvLink: 'Belum ada',
+                }),
+                candidateSummary(3, {
+                  fullName: 'Andi Unsafe',
+                  intakeSource: 'form',
+                  cvDocumentCount: 0,
+                  cvLink: 'javascript:alert(1)',
+                }),
+              ]),
+            ),
+          )
+        }
+        return undefined
+      },
+    )
+
+    const { wrapper } = mountView()
+    await flushPromises()
+
+    const cvCells = wrapper.findAll('.crow__cv')
+    expect(cvCells).toHaveLength(3)
+    const validAnchor = cvCells[0]!.find('a[href="https://drive.google.com/file/d/abc/view"]')
+    expect(validAnchor.exists()).toBe(true)
+    expect(validAnchor.text()).toContain('Link')
+
+    expect(cvCells[1]!.find('a').exists()).toBe(false)
+    expect(cvCells[1]!.text()).toContain('No CV link')
+
+    expect(cvCells[2]!.find('a').exists()).toBe(false)
+    expect(cvCells[2]!.text()).toContain('No CV link')
+    wrapper.unmount()
+  })
+
   it('US-14: HR opens the review workspace by clicking a candidate row', async () => {
     stubFetch(
       () => vacancyDetails(),

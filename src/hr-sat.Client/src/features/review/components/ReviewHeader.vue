@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { formatDate } from '@/features/vacancies/format'
-import { formatReceivedAt } from '@/features/candidates/format'
+import { formatReceivedAt, normalizeCvLink } from '@/features/candidates/format'
 import type { CandidateHireOutcome, CandidateReviewStatus } from '@/features/candidates/api'
 import type { LocationQueryRaw } from 'vue-router'
 
@@ -68,6 +68,7 @@ const sourceLabel = computed(
 const submittedAtLabel = computed(() =>
   props.submittedAt ? formatReceivedAt(props.submittedAt) : null,
 )
+const safeCvLink = computed(() => normalizeCvLink(props.cvLink))
 </script>
 
 <template>
@@ -141,8 +142,8 @@ const submittedAtLabel = computed(() =>
       <span v-if="isFormVariant" class="ml-auto inline-flex items-center">
         <USkeleton v-if="cvLinkPending" class="h-8 w-28 rounded-xl" aria-hidden="true" />
         <UButton
-          v-else-if="cvLink"
-          :to="cvLink"
+          v-else-if="safeCvLink"
+          :to="safeCvLink"
           target="_blank"
           rel="noopener"
           icon="i-lucide-external-link"
@@ -163,7 +164,7 @@ const submittedAtLabel = computed(() =>
           icon="i-lucide-file-warning"
           color="neutral"
           variant="outline"
-          title="The form's CV link cell is empty"
+          title="No valid CV link in the form response"
         >
           No CV link
         </UButton>

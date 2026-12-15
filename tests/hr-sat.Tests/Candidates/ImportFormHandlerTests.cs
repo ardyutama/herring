@@ -264,6 +264,222 @@ public sealed class ImportFormHandlerTests
     }
 
     [Fact]
+    public async Task Handle_Should_SkipIdenticalReexportedRows_WithoutMarkingResubmittedOrDuplicatingResponses()
+    {
+        await using var dbContext = new TestDbContext();
+        var vacancy = await AddVacancyAsync(dbContext);
+        await ImportAsync(
+            dbContext,
+            vacancy,
+            FormCsv(
+                "\"2026-09-16T10:00:00Z\",\"Alice\",\"alice@example.com\"",
+                "\"2026-09-16T10:05:00Z\",\"Bob\",\"bob@example.com\""),
+            new DateTimeOffset(2026, 9, 16, 10, 30, 0, TimeSpan.Zero));
+
+        var reexport = await ImportAsync(
+            dbContext,
+            vacancy,
+            FormCsv(
+                "\"2026-09-16T10:00:00Z\",\"Alice\",\"alice@example.com\"",
+                "\"2026-09-16T10:05:00Z\",\"Bob\",\"bob@example.com\"",
+                "\"2026-09-16T10:10:00Z\",\"Charlie\",\"charlie@example.com\""),
+            new DateTimeOffset(2026, 9, 16, 11, 0, 0, TimeSpan.Zero));
+
+        reexport.RowsRead.ShouldBe(3);
+        reexport.Created.ShouldBe(1);
+        reexport.Updated.ShouldBe(0);
+        reexport.SkippedOutdated.ShouldBe(2);
+
+        var candidates = await dbContext.Candidates
+            .Include(item => item.FormResponses)
+            .OrderBy(item => item.Id)
+            .ToListAsync();
+        candidates.Count.ShouldBe(3);
+        candidates.ShouldAllBe(candidate => !candidate.IsResubmitted);
+        candidates.ShouldAllBe(candidate => candidate.FormResponses.Count == 1);
+    }
+
+    [Fact]
+    public async Task Handle_Should_NotDuplicateUnchangedRowAsPrior_WhenReexportIncludesSameAndNewerRow()
+    {
+        await using var dbContext = new TestDbContext();
+        var vacancy = await AddVacancyAsync(dbContext);
+        await ImportAsync(
+            dbContext,
+            vacancy,
+            FormCsv("\"2026-09-16T10:00:00Z\",\"Alice v1\",\"alice@example.com\""),
+            new DateTimeOffset(2026, 9, 16, 10, 30, 0, TimeSpan.Zero));
+
+        var reexport = await ImportAsync(
+            dbContext,
+            vacancy,
+            FormCsv(
+                "\"2026-09-16T10:00:00Z\",\"Alice v1\",\"alice@example.com\"",
+                "\"2026-09-16T11:00:00Z\",\"Alice v2\",\"alice@example.com\""),
+            new DateTimeOffset(2026, 9, 16, 11, 30, 0, TimeSpan.Zero));
+
+        reexport.RowsRead.ShouldBe(2);
+        reexport.Created.ShouldBe(0);
+        reexport.Updated.ShouldBe(1);
+        reexport.SkippedOutdated.ShouldBe(1);
+
+        var candidate = await dbContext.Candidates
+            .Include(item => item.FormResponses)
+            .SingleAsync();
+        candidate.IsResubmitted.ShouldBeTrue();
+        candidate.FormResponses.Count.ShouldBe(2);
+        candidate.FormResponses.Single(response => response.IsCurrent).Cells[1].ShouldBe("Alice v2");
+        candidate.FormResponses.Single(response => !response.IsCurrent).Cells[1].ShouldBe("Alice v1");
+    }
+
+    [Fact]
+    public async Task Handle_Should_ResolveDeterministicTarget_WhenActiveRoundHasDuplicateIdentityKeyFromPromotion()
+    {
+        await using var dbContext = new TestDbContext();
+        var vacancy = await AddVacancyAsync(dbContext);
+        var round1 = vacancy.Rounds.Single();
+        await ImportAsync(
+            dbContext,
+            vacancy,
+            FormCsv("\"2026-09-16T10:00:00Z\",\"Alice Round 1\",\"alice@example.com\""),
+            new DateTimeOffset(2026, 9, 16, 10, 30, 0, TimeSpan.Zero),
+            round1.Id);
+        var promotedCandidateId = (await dbContext.Candidates.SingleAsync()).Id;
+
+        vacancy.CloseRound(round1.Id, new DateTimeOffset(2026, 9, 16, 11, 0, 0, TimeSpan.Zero))
+            .IsSuccess
+            .ShouldBeTrue();
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var round2Result = vacancy.CreateRound("Round 2");
+        round2Result.IsSuccess.ShouldBeTrue();
+        var round2 = round2Result.Value;
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        await ImportAsync(
+            dbContext,
+            vacancy,
+            FormCsv("\"2026-09-17T10:00:00Z\",\"Alice Round 2\",\"alice@example.com\""),
+            new DateTimeOffset(2026, 9, 17, 10, 30, 0, TimeSpan.Zero),
+            round2.Id);
+        var round2CandidateId = (await dbContext.Candidates
+            .SingleAsync(item => item.Id != promotedCandidateId)).Id;
+
+        vacancy.PromoteCandidates(
+                round1.Id,
+                [promotedCandidateId],
+                new DateTimeOffset(2026, 9, 17, 11, 0, 0, TimeSpan.Zero))
+            .IsSuccess
+            .ShouldBeTrue();
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var result = await ImportAsync(
+            dbContext,
+            vacancy,
+            FormCsv(
+                "\"2026-09-17T12:00:00Z\",\"Alice Round 2 Updated\",\"alice@example.com\"",
+                "\"2026-09-17T12:05:00Z\",\"Bob\",\"bob@example.com\""),
+            new DateTimeOffset(2026, 9, 17, 12, 30, 0, TimeSpan.Zero),
+            round2.Id);
+
+        result.RowsRead.ShouldBe(2);
+        result.Created.ShouldBe(1);
+        result.Updated.ShouldBe(1);
+        result.SkippedOutdated.ShouldBe(0);
+        result.PriorApplications.ShouldBe(1);
+
+        var promotedCandidate = await dbContext.Candidates
+            .Include(item => item.FormResponses)
+            .SingleAsync(item => item.Id == promotedCandidateId);
+        promotedCandidate.IsResubmitted.ShouldBeFalse();
+        promotedCandidate.FormResponses.ShouldHaveSingleItem().Cells[1].ShouldBe("Alice Round 1");
+
+        var round2Candidate = await dbContext.Candidates
+            .Include(item => item.FormResponses)
+            .SingleAsync(item => item.Id == round2CandidateId);
+        round2Candidate.IsResubmitted.ShouldBeTrue();
+        round2Candidate.FormResponses.Count.ShouldBe(2);
+        round2Candidate.FormResponses.Single(response => response.IsCurrent)
+            .Cells[1]
+            .ShouldBe("Alice Round 2 Updated");
+    }
+
+    [Fact]
+    public async Task Handle_Should_SkipUnchangedRowAndCreateUnrelatedCandidate_WhenActiveRoundHasDuplicateIdentityKeyFromPromotion()
+    {
+        await using var dbContext = new TestDbContext();
+        var vacancy = await AddVacancyAsync(dbContext);
+        var round1 = vacancy.Rounds.Single();
+        await ImportAsync(
+            dbContext,
+            vacancy,
+            FormCsv("\"2026-09-16T10:00:00Z\",\"Alice Round 1\",\"alice@example.com\""),
+            new DateTimeOffset(2026, 9, 16, 10, 30, 0, TimeSpan.Zero),
+            round1.Id);
+        var promotedCandidateId = (await dbContext.Candidates.SingleAsync()).Id;
+
+        vacancy.CloseRound(round1.Id, new DateTimeOffset(2026, 9, 16, 11, 0, 0, TimeSpan.Zero))
+            .IsSuccess
+            .ShouldBeTrue();
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var round2Result = vacancy.CreateRound("Round 2");
+        round2Result.IsSuccess.ShouldBeTrue();
+        var round2 = round2Result.Value;
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        await ImportAsync(
+            dbContext,
+            vacancy,
+            FormCsv("\"2026-09-17T10:00:00Z\",\"Alice Round 2\",\"alice@example.com\""),
+            new DateTimeOffset(2026, 9, 17, 10, 30, 0, TimeSpan.Zero),
+            round2.Id);
+        var round2CandidateId = (await dbContext.Candidates
+            .SingleAsync(item => item.Id != promotedCandidateId)).Id;
+
+        vacancy.PromoteCandidates(
+                round1.Id,
+                [promotedCandidateId],
+                new DateTimeOffset(2026, 9, 17, 11, 0, 0, TimeSpan.Zero))
+            .IsSuccess
+            .ShouldBeTrue();
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var result = await ImportAsync(
+            dbContext,
+            vacancy,
+            FormCsv(
+                "\"2026-09-17T10:00:00Z\",\"Alice Round 2\",\"alice@example.com\"",
+                "\"2026-09-17T12:05:00Z\",\"Bob\",\"bob@example.com\""),
+            new DateTimeOffset(2026, 9, 17, 12, 30, 0, TimeSpan.Zero),
+            round2.Id);
+
+        result.RowsRead.ShouldBe(2);
+        result.Created.ShouldBe(1);
+        result.Updated.ShouldBe(0);
+        result.SkippedOutdated.ShouldBe(1);
+        result.PriorApplications.ShouldBe(0);
+
+        var promotedCandidate = await dbContext.Candidates
+            .Include(item => item.FormResponses)
+            .SingleAsync(item => item.Id == promotedCandidateId);
+        promotedCandidate.IsResubmitted.ShouldBeFalse();
+        promotedCandidate.FormResponses.ShouldHaveSingleItem().Cells[1].ShouldBe("Alice Round 1");
+
+        var round2Candidate = await dbContext.Candidates
+            .Include(item => item.FormResponses)
+            .SingleAsync(item => item.Id == round2CandidateId);
+        round2Candidate.IsResubmitted.ShouldBeFalse();
+        round2Candidate.FormResponses.ShouldHaveSingleItem().Cells[1].ShouldBe("Alice Round 2");
+
+        var bob = await dbContext.Candidates
+            .Include(item => item.FormResponses)
+            .SingleAsync(item => item.Id != promotedCandidateId && item.Id != round2CandidateId);
+        bob.IsResubmitted.ShouldBeFalse();
+        bob.FormResponses.ShouldHaveSingleItem().Cells[1].ShouldBe("Bob");
+    }
+
+    [Fact]
     public async Task Handle_Should_UseTheLaterUnparseableRow_WhenAParsedRowIsOlderThanCurrent() // domain: unparseable timestamp rows use later file order without reviving an older response
     {
         await using var dbContext = new TestDbContext();
@@ -434,6 +650,102 @@ public sealed class ImportFormHandlerTests
             .Errors["file"]
             .ShouldContain("The CSV must contain at least one data row.");
         (await dbContext.Candidates.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Handle_Should_ParseIndonesianDayFirstAndDotTimeTimestampsConsistentlyAcrossFile()
+    {
+        await using var dbContext = new TestDbContext();
+        var vacancy = await AddVacancyAsync(dbContext);
+        var result = await ImportAsync(
+            dbContext,
+            vacancy,
+            FormCsv(
+                "\"05/09/2026 08:15:00\",\"Earlier Applicant\",\"earlier@example.com\"",
+                "\"18/09/2026 08:15:00\",\"Mid Applicant\",\"mid@example.com\"",
+                "\"18/09/2026 08.30.00\",\"Dot Time Applicant\",\"dot@example.com\""),
+            new DateTimeOffset(2026, 9, 20, 12, 0, 0, TimeSpan.Zero));
+
+        result.Created.ShouldBe(3);
+
+        var responses = await dbContext.Candidates
+            .Include(item => item.FormResponses)
+            .Select(item => item.FormResponses.Single())
+            .ToListAsync();
+
+        responses.Single(item => item.IdentityKey == "earlier@example.com").FormTimestampParsed
+            .ShouldBe(new DateTimeOffset(2026, 9, 5, 8, 15, 0, TimeSpan.Zero));
+        responses.Single(item => item.IdentityKey == "mid@example.com").FormTimestampParsed
+            .ShouldBe(new DateTimeOffset(2026, 9, 18, 8, 15, 0, TimeSpan.Zero));
+        responses.Single(item => item.IdentityKey == "dot@example.com").FormTimestampParsed
+            .ShouldBe(new DateTimeOffset(2026, 9, 18, 8, 30, 0, TimeSpan.Zero));
+    }
+
+    [Fact]
+    public async Task Handle_Should_DefaultToDayFirstWhenEveryRowIsAmbiguous_AndDetectMonthFirstForUsExports()
+    {
+        await using var dbContext = new TestDbContext();
+        var idVacancy = await AddVacancyAsync(dbContext);
+        await ImportAsync(
+            dbContext,
+            idVacancy,
+            FormCsv("\"05/09/2026 08:15:00\",\"Ambiguous ID\",\"id@example.com\""),
+            new DateTimeOffset(2026, 9, 20, 12, 0, 0, TimeSpan.Zero));
+
+        var usVacancy = await AddVacancyAsync(dbContext);
+        await ImportAsync(
+            dbContext,
+            usVacancy,
+            FormCsv(
+                "\"9/5/2026 08:15:00\",\"Early US\",\"us1@example.com\"",
+                "\"9/18/2026 08:15:00\",\"Late US\",\"us2@example.com\"",
+                "\"2026-09-19T15:15:00+07:00\",\"Iso Applicant\",\"iso@example.com\""),
+            new DateTimeOffset(2026, 9, 20, 12, 0, 0, TimeSpan.Zero));
+
+        var responses = await dbContext.Candidates
+            .Include(item => item.FormResponses)
+            .Select(item => item.FormResponses.Single())
+            .ToListAsync();
+
+        responses.Single(item => item.IdentityKey == "id@example.com").FormTimestampParsed
+            .ShouldBe(new DateTimeOffset(2026, 9, 5, 8, 15, 0, TimeSpan.Zero));
+        responses.Single(item => item.IdentityKey == "us1@example.com").FormTimestampParsed
+            .ShouldBe(new DateTimeOffset(2026, 9, 5, 8, 15, 0, TimeSpan.Zero));
+        responses.Single(item => item.IdentityKey == "us2@example.com").FormTimestampParsed
+            .ShouldBe(new DateTimeOffset(2026, 9, 18, 8, 15, 0, TimeSpan.Zero));
+        responses.Single(item => item.IdentityKey == "iso@example.com").FormTimestampParsed
+            .ShouldBe(new DateTimeOffset(2026, 9, 19, 8, 15, 0, TimeSpan.Zero));
+    }
+
+    [Fact]
+    public async Task Handle_Should_NotCollideNoEmailApplicantsSharingSalaryYearSpanOrDriveUrlCells()
+    {
+        await using var dbContext = new TestDbContext();
+        var vacancy = await AddVacancyWithLayoutAsync(
+            dbContext,
+            ["Timestamp", "Name", "Email", "Salary", "Years", "CV"],
+            [
+                new FormLayoutColumn(1, FormLayoutRole.Name, null),
+                new FormLayoutColumn(2, FormLayoutRole.ContactEmail, null),
+                new FormLayoutColumn(5, FormLayoutRole.CvLink, null)
+            ]);
+
+        var result = await ImportAsync(
+            dbContext,
+            vacancy,
+            FormCsvWithHeaders(
+                ["Timestamp", "Name", "Email", "Salary", "Years", "CV"],
+                "\"18/09/2026 08:15:00\",\"Budi\",\"\",\"6.000.000-7.000.000/month\",\"2020-2024\",\"https://drive.google.com/file/d/1234567890/view\"",
+                "\"18/09/2026 08:20:00\",\"Andi\",\"\",\"6.000.000-7.000.000/month\",\"2020-2024\",\"https://drive.google.com/file/d/1234567890/view\""),
+            new DateTimeOffset(2026, 9, 20, 12, 0, 0, TimeSpan.Zero));
+
+        result.Created.ShouldBe(2);
+        result.Updated.ShouldBe(0);
+        var candidates = await dbContext.Candidates
+            .Include(item => item.FormResponses)
+            .ToListAsync();
+        candidates.Count.ShouldBe(2);
+        candidates.ShouldAllBe(item => item.FormResponses.Single().IdentityKey == null);
     }
 
     private static ImportFormCommandHandler CreateHandler(

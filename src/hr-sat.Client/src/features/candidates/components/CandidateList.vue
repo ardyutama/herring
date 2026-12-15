@@ -11,6 +11,7 @@ import {
   contactability,
   contactBlockReason,
   formatReceivedAt,
+  normalizeCvLink,
 } from '../format'
 
 const props = withDefaults(
@@ -102,6 +103,10 @@ const pageEnd = computed(() => Math.min(props.page * props.pageSize, props.total
 
 /** At most two rule chips render; the rest collapse into a "+N more rules" chip. */
 const MAX_VISIBLE_RULE_CHIPS = 2
+
+function safeCvLink(candidate: CandidateSummary): string | null {
+  return normalizeCvLink(candidate.cvLink)
+}
 
 function visibleRules(candidate: CandidateSummary) {
   return candidate.firedRules.slice(0, MAX_VISIBLE_RULE_CHIPS)
@@ -249,8 +254,8 @@ function collapsedRuleCount(candidate: CandidateSummary): number {
                  show the email "No CV" gap badge. -->
             <template v-if="candidate.intakeSource === 'form'">
               <UButton
-                v-if="candidate.cvLink"
-                :to="candidate.cvLink"
+                v-if="safeCvLink(candidate)"
+                :to="safeCvLink(candidate)!"
                 target="_blank"
                 rel="noopener"
                 icon="i-lucide-external-link"
