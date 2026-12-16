@@ -20,6 +20,15 @@ Create a new file under `.scratch/<feature-slug>/` (creating the directory if ne
 
 Read the file at the referenced path. The user will normally pass the path or the issue number directly.
 
+## Cleanup
+
+- Delete `.scratch/<feature-slug>/` once the feature ships and its durable terms and
+  decisions live in `CONTEXT.md` and `docs/adr/`. Leaving shipped specs behind creates
+  stale claims that contradict newer ADRs and code.
+- Never commit throwaway handoff notes (`*handoff*.md`) under `.scratch/`. Write session
+  handoffs to the OS temporary directory or session workspace.
+  `SliceArchitectureTests.Scratch_contains_no_committed_handoff_files` enforces this rule.
+
 ## Wayfinding operations
 
 Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.

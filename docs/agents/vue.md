@@ -45,8 +45,21 @@ discipline, API/routing, and the placement test are owned by
   `hr-sat.Client/package.json` for lint, type-check, test, and build; do not add a second
   lint stack without revisiting ADR 0001.
 - Pages compose feature leaves directly; a page composer is admitted only for cross-flow
-  coordination and re-exports nothing it does not coordinate — see the pack's
+  coordination and re-exports nothing it does not coordinate. See the pack's
   [slice anatomy](../../.agents/skills/vue-feature-slices/references/slice-anatomy.md#page-composers).
+- Settled-state UI locks: every editable control, phrase chip, and keyboard shortcut on a
+  vacancy, round, or review screen must disable when the owning vacancy or round is
+  settled (`isClosed` or `isRoundClosed`) and include a seam test proving edits are blocked.
+- API contract parity: keep every `api.ts` request and response interface aligned
+  field-for-field with its backend DTO, especially optional fields on `PUT` payloads (such
+  as `contactPhone`) so partial client types never overwrite server-stored fields with
+  `null`.
+- Flex scroll containers with `UAlert`: Nuxt UI's `UAlert` sets `overflow-hidden` on its
+  root and collapses under flex shrink. Add `class="shrink-0"` to any `UAlert` rendered
+  inside a `flex-col` container.
+- Automated boundary enforcement: `src/hr-sat.Client/src/architecture.spec.ts` runs with
+  `npm run test` and fails on feature-to-page imports, production sibling-internal imports,
+  `App*` wrappers or `src/shared/ui/`, and `wrapper.vm` or snapshot assertions in specs.
 
 ### Tests
 

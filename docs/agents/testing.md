@@ -37,15 +37,21 @@ a Closed Vacancy being read-only is a glossary rule, so "hides row actions for a
 vacancy" is a business assertion, not a UI assertion. Badge color, placeholder text, and
 "the button renders" are not.
 
-**Critical spine.** These stories carry the to-be business process and are mandatory: a
+**Critical spine.** These flows carry the to-be business process and are mandatory: a
 ticket touching any of them must land its Flow Test in the same ticket.
 
-- US-9 — create vacancy (the process entry point)
-- US-12 / US-13 — import candidates from `.eml`
-- US-17 / US-18 — review: status, notes, match
-- US-19 — contact: templates and prepared messages
+- US-9: create vacancy (the process entry point)
+- US-12 / US-13 and ADR-0013 / ADR-0014: import candidates from `.eml` or Google Forms CSV
+  (including Form Layout, Header Drift, and Screening Rules)
+- US-17 / US-18: review workspace (status, notes, requirement reviews, hire outcomes,
+  settled-state locks)
+- US-19: contact (email templates and prepared messages)
 
 Non-spine stories follow the traceability filter; reviewers judge per ticket.
+
+Structural conventions are enforced separately by
+`tests/hr-sat.Tests/Architecture/SliceArchitectureTests.cs` (backend) and
+`src/hr-sat.Client/src/architecture.spec.ts` (client).
 
 ## Seams (unchanged)
 

@@ -1,6 +1,6 @@
 # CV Sorting
 
-This context organizes emailed job applications around a vacancy so HR can review candidates and contact them.
+This context organizes emailed and Google Forms CSV job applications around a vacancy so HR can review candidates and contact them.
 
 ## Language
 
