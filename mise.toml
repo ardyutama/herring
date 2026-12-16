@@ -1,0 +1,42 @@
+[tools]
+node = "24"
+
+[tasks.setup]
+description = "Create local DB secret file and sync dotnet user-secrets"
+run = '''
+set -eu
+umask 077
+mkdir -p secrets
+chmod 700 secrets
+if [ ! -s secrets/db_password.txt ]; then
+  openssl rand -hex 32 | tr -d '\n' > secrets/db_password.txt.tmp
+  chmod 600 secrets/db_password.txt.tmp
+  mv secrets/db_password.txt.tmp secrets/db_password.txt
+fi
+chmod 600 secrets/db_password.txt
+pw=$(tr -d '\r\n' < secrets/db_password.txt)
+dotnet user-secrets set "ConnectionStrings:Database" "Host=127.0.0.1;Port=5432;Database=hr_sat;Username=postgres;Password=${pw}" --project src/hr-sat.Web.Api >/dev/null
+'''
+
+[tasks.db]
+description = "Start PostgreSQL 18 and wait until healthy"
+depends = ["setup"]
+run = "docker compose up -d --wait"
+
+[tasks."db:stop"]
+description = "Stop PostgreSQL 18 without removing data"
+run = "docker compose stop"
+
+[tasks.api]
+description = "Start the ASP.NET Core Web API"
+depends = ["db"]
+run = "dotnet run --project src/hr-sat.Web.Api --launch-profile http"
+
+[tasks.client]
+description = "Start the Vue 3 Vite dev server"
+dir = "src/hr-sat.Client"
+run = ["[ -d node_modules ] || npm install", "npm run dev"]
+
+[tasks.dev]
+description = "Start PostgreSQL, the API, and the web client"
+depends = ["api", "client"]

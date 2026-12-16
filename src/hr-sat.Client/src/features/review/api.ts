@@ -3,7 +3,23 @@ import type {
   CandidateHireOutcome,
   CandidateReviewStatus,
   CvDocumentResult,
+  FiredScreeningRule,
 } from '@/features/candidates/api'
+
+/** The candidate's screening disposition; null for candidates screening never evaluated. */
+export interface CandidateScreening {
+  screenedOut: boolean
+  firedRules: FiredScreeningRule[]
+}
+
+/** One stored Form Response row (issue 01): raw cells, ordinal-indexed, verbatim. */
+export interface CandidateFormResponse {
+  cells: string[]
+  formTimestampRaw: string
+  formTimestampParsed: string | null
+  isCurrent: boolean
+  importedAt: string
+}
 
 export interface CandidateDetails {
   id: number
@@ -12,8 +28,10 @@ export interface CandidateDetails {
   promotedFromRoundNumber: number | null
   promotedAt: string | null
   priorApplications: PriorApplication[]
+  screening: CandidateScreening | null
   fullName: string | null
   contactEmail: string | null
+  contactPhone: string | null
   notes: string | null
   requirementReviews: CandidateRequirementReview[]
   sourceSenderName: string | null
@@ -23,6 +41,9 @@ export interface CandidateDetails {
   sourceSentAt: string | null
   sourceOriginalFilename: string
   documents: CvDocumentResult[]
+  intakeSource: string
+  isResubmitted: boolean
+  formResponses: CandidateFormResponse[]
 }
 
 export interface PriorApplication {
@@ -39,6 +60,7 @@ export interface CandidateRequirementReview {
 export interface CandidateDetailsPayload {
   fullName: string
   contactEmail: string
+  contactPhone: string | null
 }
 
 export interface ReviewDecisionPayload {
@@ -58,7 +80,10 @@ function candidatePath(vacancyId: string, roundId: string, candidateId: number):
 function normalizeCandidateDetails(details: CandidateDetails): CandidateDetails {
   return {
     ...details,
+    contactPhone: details.contactPhone ?? null,
     priorApplications: details.priorApplications ?? [],
+    screening: details.screening ?? null,
+    formResponses: details.formResponses ?? [],
   }
 }
 

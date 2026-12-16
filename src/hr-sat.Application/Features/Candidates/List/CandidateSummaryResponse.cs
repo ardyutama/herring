@@ -1,6 +1,8 @@
+using hr_sat.Application.Features.Candidates;
+
 namespace hr_sat.Application.Features.Candidates.List;
 
-internal sealed record CandidateSummaryResponse(
+public sealed record CandidateSummaryResponse(
     long Id,
     string? FullName,
     string? ContactEmail,
@@ -11,4 +13,9 @@ internal sealed record CandidateSummaryResponse(
     string? SourceSenderEmail,
     string? SourceSubject,
     DateTimeOffset? SourceSentAt,
-    int CvDocumentCount);
+    int CvDocumentCount,
+    string IntakeSource,
+    bool IsResubmitted,
+    string? CvLink,
+    bool ScreenedOut,
+    IReadOnlyList<FiredScreeningRuleResponse> FiredRules);

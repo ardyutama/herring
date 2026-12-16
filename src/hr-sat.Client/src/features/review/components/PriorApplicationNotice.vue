@@ -19,5 +19,6 @@ const sentence = computed(() => formatPriorApplications(props.applications))
     icon="i-lucide-history"
     title="Prior application"
     :description="sentence"
+    class="shrink-0"
   />
 </template>

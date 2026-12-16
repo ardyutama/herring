@@ -38,11 +38,16 @@ function candidate(): CandidateSummary {
     notes: null,
     reviewStatus: 'shortlisted',
     hireOutcome: 'none',
+    isResubmitted: false,
+    intakeSource: 'email',
+    screenedOut: false,
+    firedRules: [],
     sourceSenderName: null,
     sourceSenderEmail: null,
     sourceSubject: null,
     sourceSentAt: null,
     cvDocumentCount: 0,
+    cvLink: null,
   }
 }
 

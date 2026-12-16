@@ -1,0 +1,97 @@
+using hr_sat.Application.Abstractions.Data;
+using hr_sat.Application.Abstractions.Messaging;
+using hr_sat.Domain;
+using hr_sat.Domain.Candidates;
+using hr_sat.Domain.Vacancies;
+using Microsoft.EntityFrameworkCore;
+
+namespace hr_sat.Application.Features.ScreeningRules.Preview;
+
+internal sealed class PreviewScreeningRulesQueryHandler(IApplicationDbContext dbContext)
+    : IQueryHandler<PreviewScreeningRulesQuery, ScreeningRulesPreviewResponse>
+{
+    public async Task<Result<ScreeningRulesPreviewResponse>> Handle(
+        PreviewScreeningRulesQuery query,
+        CancellationToken cancellationToken)
+    {
+        var layout = await dbContext.FormLayouts
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                item => item.VacancyId == query.VacancyId,
+                cancellationToken);
+        if (layout is null || !layout.IsValid)
+        {
+            return Result<ScreeningRulesPreviewResponse>.Failure(
+                ScreeningRuleSetErrors.SnapshotRequired(query.VacancyId));
+        }
+
+        var ruleSetResult = ScreeningRuleSet.Create(
+            query.VacancyId,
+            layout,
+            new ScreeningRuleDefinition(query.Rules));
+        if (ruleSetResult.IsFailure)
+        {
+            return Result<ScreeningRulesPreviewResponse>.Failure(ruleSetResult.Error);
+        }
+
+        var ruleSet = ruleSetResult.Value;
+        var activeRoundId = await dbContext.IntakeRounds
+            .AsNoTracking()
+            .Where(round => round.VacancyId == query.VacancyId && round.ClosedAt == null)
+            .Select(round => (long?)round.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (!activeRoundId.HasValue)
+        {
+            return EmptyPreview(ruleSet);
+        }
+
+        var currentCells = await dbContext.Candidates
+            .AsNoTracking()
+            .Where(candidate =>
+                candidate.IntakeRoundId == activeRoundId.Value &&
+                candidate.IntakeSource == CandidateIntakeSource.Form)
+            .Select(candidate => candidate.FormResponses
+                .Where(response => response.IsCurrent)
+                .Select(response => response.Cells)
+                .FirstOrDefault())
+            .ToListAsync(cancellationToken);
+
+        var perRuleCounts = new int[ruleSet.Rules.Count];
+        var screenedOutCount = 0;
+        foreach (var cells in currentCells)
+        {
+            if (cells is null)
+            {
+                continue;
+            }
+
+            var fired = ruleSet.Evaluate(cells);
+            if (fired.Count > 0)
+            {
+                screenedOutCount++;
+                foreach (var index in fired)
+                {
+                    perRuleCounts[index]++;
+                }
+            }
+        }
+
+        var perRule = perRuleCounts
+            .Select((count, index) => new ScreeningRulePreviewResponse(index, count))
+            .ToArray();
+
+        return new ScreeningRulesPreviewResponse(
+            currentCells.Count,
+            screenedOutCount,
+            perRule);
+    }
+
+    private static Result<ScreeningRulesPreviewResponse> EmptyPreview(
+        ScreeningRuleSet ruleSet) =>
+        new ScreeningRulesPreviewResponse(
+            0,
+            0,
+            ruleSet.Rules
+                .Select((_, index) => new ScreeningRulePreviewResponse(index, 0))
+                .ToArray());
+}

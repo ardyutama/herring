@@ -1,79 +1,69 @@
 # AGENTS.md
+
 ## Commit rules
-Don't commit the changes automatically, I'll push myself.
+
+Do not commit changes automatically. The maintainer commits and pushes manually.
 
 ## Architecture contract
 
-Applies to every change, both tiers. One request = one **slice** (backend); one user flow =
-one **slice** (frontend). Folders are feature-first. Shared code is **earned**: it moves to
-`Shared/` or `src/shared/` only at its second same-reason consumer. A feature is complete as
-a full vertical slice: schema → API → client → seam tests, in `docs/agents/workflow.md` order.
+Applies to every change on both tiers. One request is one backend slice, and one user flow is one frontend slice. Folders are feature-first. Shared code is earned and moves to `Shared/` or `src/shared/` only at its second same-reason consumer. Complete each feature as a vertical slice in `docs/agents/workflow.md` order: backend slice, frontend feature folder, then seam tests.
 
-### Frontend slice layout
+- **Backend (`src/hr-sat.{Domain,Application,Infrastructure,Web.Api}`):** Clean Architecture layers with vertical-slice use cases under `Features/{Feature}/{UseCase}/` and endpoints under `Endpoints/{Feature}/{UseCase}/`. Full conventions live in `.agents/skills/vertical-slice-dotnet/` (ADR-0005) and `docs/agents/dotnet.md`.
+- **Frontend (`src/hr-sat.Client/`):** Thin route views under `src/pages/<page>/` compose flow modules under `src/features/<feature>/`. Features never import from `src/pages/` or a sibling feature's nested internals. Full conventions live in `.agents/skills/vue-feature-slices/` (ADR-0011) and `docs/agents/vue.md`.
 
-One user flow = one page under `src/hr-sat.Client/src/pages/<page>/` plus one feature module
-under `src/hr-sat.Client/src/features/<feature>/`.
+## Verification commands
 
-`src/pages/<page>/`:
+- Local full stack (PostgreSQL 18, Web API, Vite client): `mise run dev`
+- Backend tests (xUnit, NetArchTest, Testcontainers PostgreSQL 18): `dotnet test tests/hr-sat.Tests/hr-sat.Tests.csproj`
+- Client checks (run from `src/hr-sat.Client/`): `npm run lint`, `npm run type-check`, `npm run test`, `npm run build`
 
-- `<Flow>View.vue` — thin route view: composes feature modules and wires props/events;
-  fetches, mutates, formats nothing
-- `<Flow>View.spec.ts` — seam tests: mount the view, stub `fetch`, assert user-visible outcomes
+## Rules and enforcement
 
-`src/features/<feature>/`:
+When a mistake repeats, fix it at the highest level that works and update this table.
 
-- `use<Flow>.ts` — one composable per async lifecycle; owns loading/error/data and the
-  view-state union (`loading | error | empty | ready`)
-- `api.ts` — typed DTOs plus one function per endpoint over `shared/http.ts`
-- `validation.ts` — pure input rules; the server owns business rules
-- `format.ts` — pure display formatting helpers
-- `components/` — flow presentation with typed props/emits
+| Rule | Enforced by |
+| --- | --- |
+| Backend layer boundaries and cross-slice isolation | `tests/hr-sat.Tests/Architecture/SliceArchitectureTests.cs` |
+| Boundary enum parsing uses `EnumParsing.TryParseDefined<TEnum>` (no raw `Enum.Parse` or `Enum.TryParse`) | `SliceArchitectureTests.Application_and_Api_use_EnumParsing_instead_of_raw_Enum_Parse` |
+| Every `ICommand` has a sibling FluentValidation `AbstractValidator<TCommand>` | `SliceArchitectureTests.Every_command_has_a_FluentValidation_validator` |
+| Domain `Entity` types are `sealed` and Application handlers are `internal sealed` | `SliceArchitectureTests.Domain_entities_and_application_handlers_are_sealed` |
+| Every `IEndpoint` calls `WithTags(...)` and `WithName(...)` | `SliceArchitectureTests.Every_endpoint_declares_WithTags_and_WithName` |
+| No throwaway `*handoff*.md` files committed under `.scratch/` | `SliceArchitectureTests.Scratch_contains_no_committed_handoff_files` |
+| Client features never import from `src/pages/` or a sibling feature's nested internals | `src/hr-sat.Client/src/architecture.spec.ts` |
+| Use Nuxt UI v4 `U*` components directly, with no `App*` wrappers or `src/shared/ui/` (ADR-0007) | `src/hr-sat.Client/src/architecture.spec.ts` |
+| Client specs assert user-visible outcomes without `wrapper.vm` or snapshots (ADR-0003) | `src/hr-sat.Client/src/architecture.spec.ts` |
+| Client lint correctness and TypeScript strict checking | `npm run lint` (Oxlint) and `npm run type-check` (`vue-tsc --build`) |
+| Settled state (closed round and closed vacancy) locks edit controls, phrase chips, and shortcuts | Seam tests in `ReviewView.spec.ts` and `VacancyDetailView.*.spec.ts`; doc rule in `docs/agents/vue.md` |
+| Client `api.ts` DTOs match server contracts field-for-field, including optional fields on `PUT` payloads | Doc rule in `docs/agents/vue.md`; checked per slice |
+| `UAlert` inside `flex-col` scroll containers carries `shrink-0` | Doc rule in `docs/agents/vue.md` (layout-dependent judgment) |
+| Delete `.scratch/<feature>/` once shipped and permanent decisions live in `CONTEXT.md` and `docs/adr/` | Doc rule in `docs/agents/issue-tracker.md` |
+| Flow-first test scope, traceability, and `CONTEXT.md` glossary terms | Doc rules in `docs/agents/testing.md` and `docs/agents/domain.md` (judgment) |
 
-Pages compose feature modules; features never import from pages or from a sibling
-feature's internals (cross-feature imports use the feature's root modules only). Flow
-state lives in composables; a store is earned by a second feature consumer. Full rules:
-`docs/agents/vue.md` and `.agents/skills/vue-feature-slices/`.
-
-## Agent skills
-
-### .NET architecture and coding
-
-For ASP.NET Core, EF Core, backend testing, dependency injection, domain modeling, or
-performance work, read `docs/agents/dotnet.md` after `CONTEXT.md` and any relevant ADRs.
-Backend slice conventions (layers, handlers, validation, errors, per-slice tests) are
-owned by the `.agents/skills/vertical-slice-dotnet/` pack (`add-feature`, `add-entity`,
-`add-tests`, `ca-review`) — the source of truth per ADR-0005; `docs/agents/dotnet.md`
-adds only repo-specific rules. Use `.agents/skills/dotnet-skills/` as conditional
-playbooks for the matching task.
-
-### Vue client development
-
-For client-side work in `src/hr-sat.Client/` (Vue SFCs, composables, router, shared UI, Vite
-configuration, or frontend tests), read `docs/agents/vue.md` after `CONTEXT.md` and any
-relevant ADRs. Client slice conventions (layout, placement test, state ownership, import
-discipline) are owned by `.agents/skills/vue-feature-slices/` — the source of truth per
-ADR-0011; `docs/agents/vue.md` adds only the workflow and repo-specific deltas. Nuxt UI v4
-is the client UI source of truth: import its components directly, style with Tailwind CSS
-v4, and keep `UApp` at the application root. Do not add `App*` UI wrappers or resurrect
-the deleted `src/shared/ui/` layer; see ADR-0007.
-
-### Issue tracker
-
-Work items derive from `docs/discovery/03-user-stories.md` and live as local markdown under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
-
-### Testing
-
-Flow-first test scope, traceability, and the critical spine: see `docs/agents/testing.md` (ADR 0003).
-
-Test locations:
-
-- Client: `src/hr-sat.Client/src/**/*.spec.ts` (Vitest; run from `src/hr-sat.Client/`).
-- Server: `tests/hr-sat.Tests/**/*.cs` (xUnit; project: `tests/hr-sat.Tests/hr-sat.Tests.csproj`).
-
-### Triage labels
-
-Default canonical labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+## Agent guides and skills
 
 ### Domain docs
 
-Single-context: one `CONTEXT.md` + `docs/adr/` at the repo root (created lazily). See `docs/agents/domain.md`.
+Single-context repo. Read `CONTEXT.md` and relevant `docs/adr/` entries before changing domain language or boundaries. See `docs/agents/domain.md`.
+
+### .NET architecture and coding
+
+Read `docs/agents/dotnet.md` after `CONTEXT.md` and relevant ADRs. Backend slice conventions are owned by `.agents/skills/vertical-slice-dotnet/` (`add-feature`, `add-entity`, `add-tests`, `ca-review`) per ADR-0005. Use `.agents/skills/dotnet-skills/` as conditional playbooks when a task matches.
+
+### Vue client development
+
+Read `docs/agents/vue.md` after `CONTEXT.md` and relevant ADRs. Client slice conventions are owned by `.agents/skills/vue-feature-slices/` per ADR-0011. Nuxt UI v4 and Tailwind CSS v4 are the UI stack with `UApp` at the root per ADR-0007.
+
+### PostgreSQL
+
+Schema, constraints, indexing, JSONB, pooling, and query tuning are owned by `.agents/skills/postgresql-best-practices/` per ADR-0015. The project runs self-hosted PostgreSQL 18 (Compose, Testcontainers, on-prem). EF Core mechanics and migrations stay in `docs/agents/dotnet.md`.
+
+### Issue tracker and triage
+
+Active work items derive from `docs/discovery/03-user-stories.md` and live under `.scratch/<feature>/`. Delete a feature folder once its work ships. See `docs/agents/issue-tracker.md` and `docs/agents/triage-labels.md`.
+
+### Testing
+
+Flow-first test scope, traceability, and the critical spine live in `docs/agents/testing.md` (ADR-0003).
+
+- Client specs: `src/hr-sat.Client/src/**/*.spec.ts` (Vitest, run from `src/hr-sat.Client/`).
+- Server tests: `tests/hr-sat.Tests/**/*.cs` (xUnit, project `tests/hr-sat.Tests/hr-sat.Tests.csproj`).

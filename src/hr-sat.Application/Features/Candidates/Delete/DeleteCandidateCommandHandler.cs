@@ -16,35 +16,45 @@ internal sealed class DeleteCandidateCommandHandler(
         DeleteCandidateCommand command,
         CancellationToken cancellationToken)
     {
-        var deleteResult = await RoundWrite.ExecuteAsync(
+        var deleteResult = await RoundWrite.ExecuteCandidateAsync<bool>(
             command.VacancyId,
             command.RoundId,
+            command.CandidateId,
             dbContext,
-            (vacancy, targetRoundId) => vacancy.EnsureCanRemoveCandidate(targetRoundId),
-            async (_, _) =>
+            async (vacancy, candidateId) =>
             {
-                var sourceStorageKey = await dbContext.Candidates
-                    .Where(candidate =>
-                        candidate.Id == command.CandidateId &&
-                        candidate.IntakeRoundId == command.RoundId)
-                    .Select(candidate => candidate.SourceStorageKey)
-                    .SingleOrDefaultAsync(cancellationToken);
-                if (sourceStorageKey is null)
+                var candidate = dbContext.Candidates.Local
+                    .SingleOrDefault(item =>
+                        item.Id == candidateId &&
+                        item.IntakeRoundId == command.RoundId);
+                if (candidate is null)
                 {
-                    return Result<bool>.Failure(CandidateErrors.NotFound(command.CandidateId));
+                    return Result<bool>.Failure(CandidateErrors.NotFound(candidateId));
                 }
 
-                var documentStorageKeys = await dbContext.CvDocuments
-                    .Where(document => document.CandidateId == command.CandidateId)
+                var canRemoveResult = vacancy.EnsureCanRemoveCandidate(
+                    command.RoundId,
+                    candidate);
+                if (canRemoveResult.IsFailure)
+                {
+                    return Result<bool>.Failure(canRemoveResult.Error);
+                }
+
+                var storageKeys = await dbContext.CvDocuments
+                    .Where(document => document.CandidateId == candidate.Id)
                     .Select(document => document.StorageKey)
                     .ToListAsync(cancellationToken);
-
                 await dbContext.Candidates
-                    .Where(candidate => candidate.Id == command.CandidateId)
+                    .Where(item => item.Id == candidate.Id)
                     .ExecuteDeleteAsync(cancellationToken);
 
                 var enqueuedAt = timeProvider.GetUtcNow();
-                foreach (var storageKey in documentStorageKeys.Prepend(sourceStorageKey))
+                if (candidate.SourceStorageKey is not null)
+                {
+                    storageKeys.Insert(0, candidate.SourceStorageKey);
+                }
+
+                foreach (var storageKey in storageKeys)
                 {
                     dbContext.PendingFileDeletions.Add(new PendingFileDeletion
                     {
@@ -56,6 +66,7 @@ internal sealed class DeleteCandidateCommandHandler(
                 return Result<bool>.Success(true);
             },
             cancellationToken);
+
         if (deleteResult.IsFailure)
         {
             return deleteResult.Error;

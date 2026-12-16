@@ -1,8 +1,10 @@
 using hr_sat.Application.Features.Candidates.PromoteCandidates;
 using hr_sat.Domain;
 using hr_sat.Domain.Candidates;
+using hr_sat.Domain.Candidates.FormResponses;
 using hr_sat.Domain.IntakeRounds;
 using hr_sat.Domain.Vacancies;
+using hr_sat.Domain.Vacancies.FormLayouts;
 using Microsoft.EntityFrameworkCore;
 using Shouldly;
 using Xunit;
@@ -229,6 +231,69 @@ public sealed class PromoteCandidatesHandlerTests
 
         result.IsFailure.ShouldBeTrue();
         result.Error.ShouldBe(VacancyErrors.Closed(vacancy.Id));
+    }
+
+    [Fact]
+    public async Task Handle_Should_RecomputeMaterializedCvLinkAndScreening_WhenPromotingFormCandidateIntoActiveRound()
+    {
+        await using var dbContext = new TestDbContext();
+        var (vacancy, sourceRound, activeRound) = await CreateRoundsAsync(dbContext);
+        var layout = FormLayout.Create(
+            vacancy.Id,
+            ["Timestamp", "Name", "Email", "Availability", "CV"],
+            new FormLayoutDefinition([
+                new FormLayoutColumn(1, FormLayoutRole.Name, null),
+                new FormLayoutColumn(2, FormLayoutRole.ContactEmail, null),
+                new FormLayoutColumn(3, null, "Availability"),
+                new FormLayoutColumn(4, FormLayoutRole.CvLink, null)
+            ])).Value;
+        dbContext.FormLayouts.Add(layout);
+        var oldRuleSet = ScreeningRuleSet.Create(
+            vacancy.Id,
+            layout,
+            new ScreeningRuleDefinition([new ScreeningRule(3, ScreeningOperator.Equals, "no")])).Value;
+        dbContext.ScreeningRuleSets.Add(oldRuleSet);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var importedAt = new DateTimeOffset(2026, 9, 9, 10, 0, 0, TimeSpan.Zero);
+        var candidate = Candidate.ImportForm(new CandidateFormImportData(sourceRound.Id, importedAt)).Value;
+        candidate.AddFormResponse(
+            new CandidateFormResponseData(
+                ["2026-09-09T10:00:00Z", "Form Applicant", "form@example.com", "No", "https://drive.example.com/cv"],
+                "2026-09-09T10:00:00Z",
+                importedAt,
+                "form@example.com",
+                importedAt),
+            currentResponse: null,
+            isResubmitted: false).IsSuccess.ShouldBeTrue();
+        candidate.RefreshScreening(layout, oldRuleSet);
+        dbContext.Candidates.Add(candidate);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        oldRuleSet.Replace(
+            layout,
+            new ScreeningRuleDefinition([new ScreeningRule(3, ScreeningOperator.Equals, "yes")]))
+            .IsSuccess.ShouldBeTrue();
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var handler = new PromoteCandidatesCommandHandler(
+            dbContext,
+            new FixedTimeProvider(FirstPromotionAt));
+
+        var result = await handler.Handle(
+            new PromoteCandidatesCommand(vacancy.Id, activeRound.Id, sourceRound.Id, [candidate.Id]),
+            CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+        var summary = result.Value.ShouldHaveSingleItem();
+        summary.ScreenedOut.ShouldBeFalse();
+        summary.FiredRules.ShouldBeEmpty();
+        summary.CvLink.ShouldBe("https://drive.example.com/cv");
+
+        var persisted = await dbContext.Candidates.AsNoTracking().SingleAsync(c => c.Id == candidate.Id);
+        persisted.ScreenedOut.ShouldBeFalse();
+        persisted.FiredRules.ShouldBeEmpty();
+        persisted.CvLink.ShouldBe("https://drive.example.com/cv");
     }
 
     private static async Task<(Vacancy Vacancy, IntakeRound SourceRound, IntakeRound ActiveRound)> CreateRoundsAsync(

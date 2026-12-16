@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>hr_sat.Web.Api</RootNamespace>
     <AssemblyName>hr-sat.Web.Api</AssemblyName>
+    <UserSecretsId>53472d39-b76e-4cb3-8c69-6d028c932e7a</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

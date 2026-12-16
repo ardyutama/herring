@@ -1,4 +1,7 @@
 using hr_sat.Domain;
+using hr_sat.Domain.Vacancies;
+using hr_sat.Domain.Vacancies.FormLayouts;
+using hr_sat.Domain.Candidates.FormResponses;
 
 namespace hr_sat.Domain.Candidates;
 
@@ -6,6 +9,7 @@ public sealed class Candidate : Entity
 {
     private readonly List<CvDocument> _cvDocuments = [];
     private readonly List<CandidateRequirementReview> _requirementReviews = [];
+    private readonly List<CandidateFormResponse> _formResponses = [];
 
     private Candidate()
     {
@@ -15,6 +19,7 @@ public sealed class Candidate : Entity
         CandidateImportData importData)
     {
         IntakeRoundId = importData.IntakeRoundId;
+        IntakeSource = CandidateIntakeSource.Email;
         ReviewStatus = CandidateReviewStatus.New;
         HireOutcome = CandidateHireOutcome.None;
         ExtractionStatus = CandidateExtractionStatus.Pending;
@@ -23,6 +28,7 @@ public sealed class Candidate : Entity
         SourceSubject = importData.SourceSubject;
         SourceBodyText = importData.SourceBodyText;
         SourceSentAt = importData.SourceSentAt;
+        ReceivedAt = importData.SourceSentAt;
         SourceOriginalFilename = importData.SourceOriginalFilename;
         SourceStorageKey = importData.SourceStorageKey;
         SourceSizeBytes = importData.SourceSizeBytes;
@@ -30,32 +36,60 @@ public sealed class Candidate : Entity
         ImportedAt = importData.ImportedAt;
     }
 
+    private Candidate(CandidateFormImportData importData)
+    {
+        IntakeRoundId = importData.IntakeRoundId;
+        IntakeSource = CandidateIntakeSource.Form;
+        ReviewStatus = CandidateReviewStatus.New;
+        HireOutcome = CandidateHireOutcome.None;
+        ExtractionStatus = CandidateExtractionStatus.Pending;
+        ImportedAt = importData.ImportedAt;
+    }
+
     public long IntakeRoundId { get; private set; }
+    public CandidateIntakeSource IntakeSource { get; private set; }
+    public bool IsResubmitted { get; private set; }
     public int? PromotedFromRoundNumber { get; private set; }
     public DateTimeOffset? PromotedAt { get; private set; }
     public CandidateReviewStatus ReviewStatus { get; private set; }
     public CandidateHireOutcome HireOutcome { get; private set; }
     public CandidateExtractionStatus ExtractionStatus { get; private set; }
+    public bool ScreenedOut { get; private set; }
+    public IReadOnlyList<ScreeningRuleMatch>? ScreeningVerdict { get; private set; }
+    public IReadOnlyList<ScreeningRuleMatch> FiredRules =>
+        ScreenedOut ? ScreeningVerdict ?? [] : [];
+    public DateTimeOffset? ReceivedAt { get; private set; }
+    public string? CvLink { get; private set; }
     public string? FullName { get; private set; }
     public string? ContactEmail { get; private set; }
     public string? ContactPhone { get; private set; }
+    public CandidateDetailProvenance FullNameProvenance { get; private set; }
+    public CandidateDetailProvenance ContactEmailProvenance { get; private set; }
+    public CandidateDetailProvenance ContactPhoneProvenance { get; private set; }
     public string? Notes { get; private set; }
     public string? SourceSenderName { get; private set; }
     public string? SourceSenderEmail { get; private set; }
     public string? SourceSubject { get; private set; }
     public string? SourceBodyText { get; private set; }
     public DateTimeOffset? SourceSentAt { get; private set; }
-    public string SourceOriginalFilename { get; private set; } = string.Empty;
-    public string SourceStorageKey { get; private set; } = string.Empty;
-    public long SourceSizeBytes { get; private set; }
-    public byte[] SourceSha256 { get; private set; } = [];
+    public string? SourceOriginalFilename { get; private set; }
+    public string? SourceStorageKey { get; private set; }
+    public long? SourceSizeBytes { get; private set; }
+    public byte[]? SourceSha256 { get; private set; }
     public DateTimeOffset ImportedAt { get; private set; }
     public IReadOnlyList<CvDocument> CvDocuments => _cvDocuments;
     public IReadOnlyList<CandidateRequirementReview> RequirementReviews => _requirementReviews;
+    public IReadOnlyList<CandidateFormResponse> FormResponses => _formResponses;
 
-    internal Result UpdateDetails(string? fullName, string? contactEmail)
+    internal Result UpdateDetails(
+        string? fullName,
+        string? contactEmail,
+        string? contactPhone = null)
     {
-        var detailsResult = CandidateDetailsRules.Validate(fullName, contactEmail);
+        var detailsResult = CandidateDetailsRules.Validate(
+            fullName,
+            contactEmail,
+            contactPhone);
         if (detailsResult.IsFailure)
         {
             return detailsResult;
@@ -63,7 +97,94 @@ public sealed class Candidate : Entity
 
         FullName = detailsResult.Value.FullName;
         ContactEmail = detailsResult.Value.ContactEmail;
+        ContactPhone = detailsResult.Value.ContactPhone;
+        FullNameProvenance = CandidateDetailProvenance.Typed;
+        ContactEmailProvenance = CandidateDetailProvenance.Typed;
+        ContactPhoneProvenance = CandidateDetailProvenance.Typed;
         return Result.Success();
+    }
+
+    internal CandidatePrefillResult PrefillDetailsFromLayout(FormLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        if (IntakeSource != CandidateIntakeSource.Form)
+        {
+            return new CandidatePrefillResult(false, 0);
+        }
+
+        var currentResponse = _formResponses.SingleOrDefault(response => response.IsCurrent);
+        if (currentResponse is null)
+        {
+            return new CandidatePrefillResult(false, 0);
+        }
+
+        var updated = false;
+        var typedOverridesKept = 0;
+        if (FullNameProvenance == CandidateDetailProvenance.Typed)
+        {
+            typedOverridesKept++;
+        }
+        else
+        {
+            var value = ReadCell(currentResponse.Cells, layout.GetColumnOrdinal(FormLayoutRole.Name));
+            var normalized = CandidateDetailsRules.TryNormalizeFullName(value, out var fullName);
+            var nextValue = normalized ? fullName : null;
+            var nextProvenance = nextValue is null
+                ? CandidateDetailProvenance.None
+                : CandidateDetailProvenance.FormPrefilled;
+            if (FullName != nextValue || FullNameProvenance != nextProvenance)
+            {
+                FullName = nextValue;
+                FullNameProvenance = nextProvenance;
+                updated = true;
+            }
+        }
+
+        if (ContactEmailProvenance == CandidateDetailProvenance.Typed)
+        {
+            typedOverridesKept++;
+        }
+        else
+        {
+            var value = ReadCell(
+                currentResponse.Cells,
+                layout.GetColumnOrdinal(FormLayoutRole.ContactEmail));
+            var normalized = CandidateDetailsRules.TryNormalizeContactEmail(value, out var contactEmail);
+            var nextValue = normalized ? contactEmail : null;
+            var nextProvenance = nextValue is null
+                ? CandidateDetailProvenance.None
+                : CandidateDetailProvenance.FormPrefilled;
+            if (ContactEmail != nextValue || ContactEmailProvenance != nextProvenance)
+            {
+                ContactEmail = nextValue;
+                ContactEmailProvenance = nextProvenance;
+                updated = true;
+            }
+        }
+
+        if (ContactPhoneProvenance == CandidateDetailProvenance.Typed)
+        {
+            typedOverridesKept++;
+        }
+        else
+        {
+            var value = ReadCell(
+                currentResponse.Cells,
+                layout.GetColumnOrdinal(FormLayoutRole.ContactPhone));
+            var normalized = CandidateDetailsRules.TryNormalizeContactPhone(value, out var contactPhone);
+            var nextValue = normalized ? contactPhone : null;
+            var nextProvenance = nextValue is null
+                ? CandidateDetailProvenance.None
+                : CandidateDetailProvenance.FormPrefilled;
+            if (ContactPhone != nextValue || ContactPhoneProvenance != nextProvenance)
+            {
+                ContactPhone = nextValue;
+                ContactPhoneProvenance = nextProvenance;
+                updated = true;
+            }
+        }
+
+        return new CandidatePrefillResult(updated, typedOverridesKept);
     }
 
     internal Result UpdateNotes(string? notes)
@@ -133,7 +254,12 @@ public sealed class Candidate : Entity
     internal bool CanBePromoted =>
         CandidatePromotionRules.CanBePromoted(ReviewStatus, HireOutcome);
 
-    internal Result PromoteTo(long targetRoundId, int sourceRoundNumber, DateTimeOffset promotedAt)
+    internal Result PromoteTo(
+        long targetRoundId,
+        int sourceRoundNumber,
+        DateTimeOffset promotedAt,
+        FormLayout? layout = null,
+        ScreeningRuleSet? ruleSet = null)
     {
         if (!CanBePromoted)
         {
@@ -155,7 +281,65 @@ public sealed class Candidate : Entity
         IntakeRoundId = targetRoundId;
         PromotedFromRoundNumber = sourceRoundNumber;
         PromotedAt = promotedAt;
+        RefreshCvLink(layout);
+        RefreshScreening(layout, ruleSet);
         return Result.Success();
+    }
+
+    internal bool RefreshCvLink(FormLayout? layout)
+    {
+        string? nextCvLink = null;
+        if (IntakeSource == CandidateIntakeSource.Form && layout is not null)
+        {
+            var currentResponse = _formResponses.SingleOrDefault(response => response.IsCurrent);
+            var value = currentResponse is null
+                ? null
+                : ReadCell(currentResponse.Cells, layout.GetColumnOrdinal(FormLayoutRole.CvLink));
+            nextCvLink = NormalizeCvLink(value);
+        }
+
+        if (string.Equals(CvLink, nextCvLink, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        CvLink = nextCvLink;
+        return true;
+    }
+
+    internal bool RefreshScreening(FormLayout? layout, ScreeningRuleSet? ruleSet)
+    {
+        if (IntakeSource != CandidateIntakeSource.Form ||
+            layout is null ||
+            ruleSet is null ||
+            ruleSet.Rules.Count == 0)
+        {
+            return ApplyScreening([]);
+        }
+
+        var currentResponse = _formResponses.SingleOrDefault(response => response.IsCurrent);
+        if (currentResponse is null)
+        {
+            return ApplyScreening([]);
+        }
+
+        return ApplyScreening(ruleSet.EvaluateWithDisplay(currentResponse.Cells, layout));
+    }
+
+    internal bool ApplyScreening(IReadOnlyList<ScreeningRuleMatch> firedRules)
+    {
+        ArgumentNullException.ThrowIfNull(firedRules);
+
+        var nextScreenedOut = IntakeSource == CandidateIntakeSource.Form && firedRules.Count > 0;
+        var nextVerdict = nextScreenedOut ? firedRules : null;
+        if (ScreenedOut == nextScreenedOut && VerdictsEqual(ScreeningVerdict, nextVerdict))
+        {
+            return false;
+        }
+
+        ScreenedOut = nextScreenedOut;
+        ScreeningVerdict = nextVerdict;
+        return true;
     }
 
     internal Result SetRequirementReview(long vacancyRequirementId, bool confirmed)
@@ -205,5 +389,105 @@ public sealed class Candidate : Entity
         }
 
         return candidate;
+    }
+
+    internal static Result<Candidate> ImportForm(CandidateFormImportData importData)
+    {
+        if (importData.IntakeRoundId <= 0)
+        {
+            return Result<Candidate>.Failure(CandidateErrors.Invalid(new Dictionary<string, string[]>
+            {
+                ["intakeRoundId"] = ["Intake round is required."]
+            }));
+        }
+
+        if (importData.ImportedAt == default)
+        {
+            return Result<Candidate>.Failure(CandidateErrors.Invalid(new Dictionary<string, string[]>
+            {
+                ["importedAt"] = ["The candidate import timestamp is required."]
+            }));
+        }
+
+        return new Candidate(importData);
+    }
+
+    internal Result<CandidateFormResponse> AddFormResponse(
+        CandidateFormResponseData responseData,
+        CandidateFormResponse? currentResponse,
+        bool isResubmitted)
+    {
+        var responseResult = CandidateFormResponse.Create(responseData);
+        if (responseResult.IsFailure)
+        {
+            return responseResult;
+        }
+
+        currentResponse?.MarkPrior();
+        _formResponses.Add(responseResult.Value);
+        ReceivedAt = responseResult.Value.FormTimestampParsed;
+        IsResubmitted |= isResubmitted;
+        return responseResult.Value;
+    }
+
+    public static string? NormalizeCvLink(string? value)
+    {
+        var trimmed = value?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return null;
+        }
+
+        if (!trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+            !trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        foreach (var ch in trimmed)
+        {
+            if (char.IsWhiteSpace(ch) || char.IsControl(ch))
+            {
+                return null;
+            }
+        }
+
+        return Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) &&
+            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) &&
+            !string.IsNullOrWhiteSpace(uri.Host)
+            ? trimmed
+            : null;
+    }
+
+    private static string? ReadCell(
+        IReadOnlyList<string> cells,
+        int? ordinal) =>
+        ordinal.HasValue && ordinal.Value < cells.Count
+            ? cells[ordinal.Value]
+            : null;
+
+    private static bool VerdictsEqual(
+        IReadOnlyList<ScreeningRuleMatch>? left,
+        IReadOnlyList<ScreeningRuleMatch>? right)
+    {
+        if (ReferenceEquals(left, right))
+        {
+            return true;
+        }
+
+        if (left is null || right is null || left.Count != right.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < left.Count; i++)
+        {
+            if (left[i] != right[i])
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

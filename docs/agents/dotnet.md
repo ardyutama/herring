@@ -21,49 +21,52 @@ order:
 4. This guide and `docs/agents/workflow.md` (repo rules and work order).
 5. A matching playbook under `.agents/skills/dotnet-skills/`.
 
-The codebase predates the pack: existing slices still follow the superseded ADR-0004
-conventions (`internal static` `HandleAsync`, `DomainValidationException`,
-`AddValidation()`, `EnsureCreated()`). Migrate a slice's conventions when a ticket
-touches it and build new slices on the pack; the mixed tree is expected during the
-transition and is not a review finding.
+All backend slices follow ADR-0005 Clean Architecture conventions. Do not reintroduce
+superseded ADR-0004 patterns (`internal static` `HandleAsync`,
+`DomainValidationException`, `AddValidation()`, or `EnsureCreated()`).
 
 Use the vocabulary in `CONTEXT.md` in code, tests, issues, and documentation. A new
 domain term belongs in the glossary before it becomes a public name.
 
 ## Architecture
 
-The backend is an ASP.NET Core monolith on the Clean Architecture template's layers with
-vertical-slice use cases (full conventions: the `add-feature` and `add-entity` skills):
+The backend is an ASP.NET Core monolith on Clean Architecture layers with vertical-slice
+use cases (full conventions live in the `add-feature` and `add-entity` skills):
 
 ```text
-src/Domain/            entities, {Entity}Errors catalogs, domain events; references
-                       SharedKernel only
-src/Application/       one folder per use case under {Feature}/{UseCase}/: command or
-                       query, handler, validator, response DTO; data access only through
-                       IApplicationDbContext
-src/Infrastructure/    AppDbContext, EF configuration, migrations, persistence helpers
-src/Web.Api/           composition root plus minimal-API endpoints mirrored per use case
-                       at Endpoints/{Feature}/{UseCase}.cs
+src/hr-sat.Domain/          entities, {Entity}Errors catalogs, shared domain helpers
+                            (including EnumParsing), domain-event base types; references
+                            no outer layer
+src/hr-sat.Application/     one folder per use case under Features/{Feature}/{UseCase}/:
+                            command or query, handler, validator, response DTO; data
+                            access only through IApplicationDbContext
+src/hr-sat.Infrastructure/  AppDbContext, EF configurations, migrations, file storage,
+                            seed data
+src/hr-sat.Web.Api/         composition root plus minimal-API endpoints mirrored per use
+                            case under Endpoints/{Feature}/{UseCase}/
 ```
 
 ### Naming and placement
 
 - Keep product project names in the `hr-sat.{Module}` form, including `hr-sat.Client`.
 - Place product projects under `src/` and test projects under `tests/`.
-- Name backend feature folders with plural domain nouns from `CONTEXT.md`, use-case folders `{Verb}{Entity}`, and endpoint files under `Endpoints/{Feature}/{UseCase}/`.
+- Name backend feature folders with plural domain nouns from `CONTEXT.md`, use-case
+  folders under `Features/{Feature}/{UseCase}/`, and endpoint files under
+  `Endpoints/{Feature}/{UseCase}/`.
 
-Within a slice folder, keep **one type per file**, each file named exactly after the type
-it holds (`UpdateVacancyCommand.cs`, `UpdateVacancyCommandValidator.cs`,
-`UpdateVacancyCommandHandler.cs`). The command/query record, its validator, and the
-handler are separate responsibilities — they never share a file.
+Within a slice folder, keep **one type per file** for commands, queries, validators, and
+handlers, named after the type (`UpdateVacancyCommand.cs`,
+`UpdateVacancyCommandValidator.cs`, `UpdateVacancyCommandHandler.cs`). Related response
+contracts may sit together in a slice's `*Response.cs` or `*Contracts.cs` file.
 
-Handlers are `internal sealed` with primary constructors, implementing the owned
-`ICommandHandler<>`/`IQueryHandler<>` abstractions and discovered by Scrutor assembly
-scanning with decorators — never MediatR, and never manual DI registration for handlers,
-validators, or endpoints. Expected failures return `Result`/`Result<T>` from
-`{Entity}Errors` factories; endpoints translate them with
-`result.Match(Results.Ok, CustomResults.Problem)`. Input validation is a FluentValidation
-`{Command}Validator` per command, run by the `ValidationDecorator` before the handler.
+Handlers are `internal sealed` with primary constructors, implementing `ICommandHandler<>`
+or `IQueryHandler<,>` and discovered by Scrutor assembly scanning with decorators. Never
+add MediatR and never manually register handlers, validators, or endpoints. Expected
+failures return `Result` or `Result<T>` from `{Entity}Errors` factories, and endpoints
+translate them with `result.Match(Results.Ok, CustomResults.Problem)`. Input validation is
+a FluentValidation `{Command}Validator` per command, run by `ValidationDecorator` before
+the handler. `SliceArchitectureTests` enforces command validators, handler sealing,
+endpoint metadata, layer isolation, and boundary enum parsing.
 
 Prefer a deep, cohesive module over a collection of thin abstractions. Add a repository,
 provider, factory, or service interface only when a concrete policy, external boundary,
@@ -102,14 +105,15 @@ file shapes; finish with `dotnet build` and `dotnet test` green.
 - Put business invariants and state transitions in domain types, not only in endpoint
   branches or EF configuration.
 - Keep invalid state difficult to construct. Validate constructor and mutation inputs at
-  the domain boundary; expected failures surface as `Result` errors from the feature's
-  `{Entity}Errors` catalog, and commands that mutate state raise a domain event via
-  `entity.Raise(...)` before saving.
-- Entities are `sealed`, inherit the `SharedKernel` `Entity` base, and hold foreign-key
-  ids rather than navigation properties; relationships are configured shadow-style in the
-  EF configuration.
-- Keep persistence concerns in `Infrastructure/`; do not make database shape the domain
-  model unless the domain genuinely requires that shape.
+  the domain boundary. Expected failures surface as `Result` errors from the feature's
+  `{Entity}Errors` catalog. `Entity` carries domain-event machinery (`IDomainEvent`), and
+  slices raise domain events only when a real subscriber exists (no speculative event
+  catalog).
+- Entities are `sealed`, inherit `Entity`, and hold foreign-key ids rather than navigation
+  properties; relationships are configured in EF Core configurations under
+  `src/hr-sat.Infrastructure/Infrastructure/Configurations/`.
+- Keep persistence concerns in `src/hr-sat.Infrastructure/`. Do not make database shape
+  the domain model unless the domain requires that shape.
 - Treat `Vacancy`, `Vacancy Requirement`, `Vacancy Status`, and the other terms in
   `CONTEXT.md` as scoped domain concepts. Do not silently introduce global candidate or
   shared-requirement concepts that contradict the glossary.
@@ -127,22 +131,32 @@ file shapes; finish with `dotnet build` and `dotnet test` green.
 - Let commands answer with the created or updated resource (or its id) so clients use the
   command's response instead of re-querying.
 - Validate external input at two boundaries: presence and format rules live in the
-  command's FluentValidation validator and run before the handler via the
+  command's FluentValidation validator and run before the handler via
   `ValidationDecorator`; rules that depend on normalization or state (trim, uniqueness,
   lifecycle) stay in the domain. Translate expected validation failures into stable
   client-visible problem responses.
-- Tag every endpoint group with `WithTags(...)` and name every route with
-  `WithName(...)`; route names become the OpenAPI operation IDs in the hosted Scalar docs.
+- Parse boundary enum strings exclusively through `EnumParsing.TryParseDefined<TEnum>`
+  (`src/hr-sat.Domain/Domain/EnumParsing.cs`), which matches defined member names only and
+  rejects bare numbers like `"1"` or `"99"`. Direct `Enum.Parse` and `Enum.TryParse` in
+  `hr-sat.Application` and `hr-sat.Web.Api` fail `SliceArchitectureTests`.
+- Tag every endpoint with `WithTags(...)` and name every route with `WithName(...)`. Route
+  names become the OpenAPI operation IDs in Scalar docs. Enforced by
+  `SliceArchitectureTests`.
 - Pass the request `CancellationToken` through asynchronous database and I/O operations.
-- Keep endpoint handlers small and feature-local. They should coordinate validation,
-  domain behavior, persistence, and the response rather than become a second domain
-  model.
-- For future uploads, validate size, declared content type, file signature, and generated
-  storage names. Never turn a client-provided filename into a storage path.
+- Keep endpoint handlers small and feature-local. They coordinate validation, domain
+  behavior, persistence, and the response rather than becoming a second domain model.
+- For file uploads (`.eml` and `.csv`), validate size, extension, allowlisted MIME types
+  (including Windows Excel `application/vnd.ms-excel` for CSV), content signatures, NUL
+  bytes, and generated storage names. Never turn a client-provided filename into a storage
+  path.
 - If cookie authentication is introduced for form endpoints, retain antiforgery
   protection. Make any API-specific exemption an explicit security decision.
 
 ## EF Core and PostgreSQL
+
+PostgreSQL-side design and operations (indexing, full-text search, JSONB, constraints,
+partitioning, pooling) are owned by `.agents/skills/postgresql-best-practices/`, the
+source of truth per ADR-0015; this section keeps EF Core mechanics only.
 
 Handlers reach data through `IApplicationDbContext`; the Npgsql-backed `AppDbContext`
 implements it in Infrastructure and is the single registered context. For read paths:
@@ -160,11 +174,11 @@ Treat compiled queries and other query micro-optimizations as measured hot-path 
 not defaults. Apply query guidance to PostgreSQL/Npgsql rather than copying provider-
 specific SQL Server examples from a playbook.
 
-Schema changes ship as `dotnet ef` migrations — ADR-0005 ends the `EnsureCreated()`
-deferral from ADR-0002. Migration names are `PascalCase_With_Underscores`. When the first
-migration lands, replace `EnsureCreated()` in `Program.cs` with `Database.Migrate()`, drop
-and recreate existing dev databases, and hand-edit the migration `Up()` for the deferrable
-vacancy-requirement position constraint (raw SQL; the fluent API cannot express it).
+Schema changes ship as `dotnet ef` migrations under
+`src/hr-sat.Infrastructure/Migrations/` named `PascalCase_With_Underscores`.
+`Program.cs` runs `Database.Migrate()` on startup in Development, and Testcontainers tests
+replay all migrations from scratch on a clean PostgreSQL 18 database. Never use
+`EnsureCreated()`.
 
 ## Dependency injection and resources
 
@@ -252,9 +266,9 @@ adopts that capability.
 ## Completion check
 
 Before considering backend work complete, verify that every modified path has an owner in
-the layer/slice structure, every new domain term uses the glossary, every command has a
-FluentValidation validator and every expected failure an `{Entity}Errors` factory, every
-state change raises its domain event, every async I/O path propagates cancellation, every
-read query has an intentional tracking and projection shape, and the slice's unit,
-validator, and HTTP-seam tests assert the observable contract. Run the `ca-review` skill
-over the diff before committing.
+the layer and slice structure, every new domain term uses `CONTEXT.md`, every command has
+a FluentValidation validator, every expected failure uses an `{Entity}Errors` factory,
+boundary enum parsing uses `EnumParsing.TryParseDefined<TEnum>`, every async I/O path
+propagates cancellation, every read query has an intentional tracking and projection
+shape, and `dotnet test tests/hr-sat.Tests/hr-sat.Tests.csproj` passes (including
+`SliceArchitectureTests`). Run the `ca-review` skill over the diff before handing off.

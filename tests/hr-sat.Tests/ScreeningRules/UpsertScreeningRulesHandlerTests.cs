@@ -1,0 +1,205 @@
+using hr_sat.Application.Features.ScreeningRules;
+using hr_sat.Application.Features.ScreeningRules.Upsert;
+using hr_sat.Domain;
+using hr_sat.Domain.Candidates;
+using hr_sat.Domain.Candidates.FormResponses;
+using hr_sat.Domain.Vacancies;
+using hr_sat.Domain.Vacancies.FormLayouts;
+using hr_sat.Tests.Candidates;
+using Microsoft.EntityFrameworkCore;
+using Shouldly;
+using Xunit;
+
+namespace hr_sat.Tests.ScreeningRules;
+
+public sealed class UpsertScreeningRulesHandlerTests
+{
+    [Fact]
+    public async Task Handle_Should_ReturnNotFound_WhenVacancyDoesNotExist() // domain: Screening Rules are vacancy-owned
+    {
+        await using var dbContext = new TestDbContext();
+        var handler = new UpsertScreeningRulesCommandHandler(dbContext);
+        var command = new UpsertScreeningRulesCommand(
+            999,
+            [new ScreeningRule(1, ScreeningOperator.Equals, "Yes")]);
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error.ShouldBe(VacancyErrors.NotFound(command.VacancyId));
+    }
+
+    [Fact]
+    public async Task Handle_Should_ReturnSnapshotRequired_WhenFormLayoutDoesNotExist() // domain: Screening Rules require a valid Form Layout
+    {
+        await using var dbContext = new TestDbContext();
+        var vacancy = CandidateTestData.CreateVacancy();
+        dbContext.Vacancies.Add(vacancy);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+        var handler = new UpsertScreeningRulesCommandHandler(dbContext);
+
+        var result = await handler.Handle(
+            new UpsertScreeningRulesCommand(
+                vacancy.Id,
+                [new ScreeningRule(1, ScreeningOperator.Equals, "Yes")]),
+            CancellationToken.None);
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error.ShouldBe(ScreeningRuleSetErrors.SnapshotRequired(vacancy.Id));
+        (await dbContext.ScreeningRuleSets.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Handle_Should_RefuseChanges_WhenVacancyIsClosed() // domain: closed Vacancy is read-only
+    {
+        await using var dbContext = new TestDbContext();
+        var vacancy = CandidateTestData.CreateVacancy(closed: true);
+        dbContext.Vacancies.Add(vacancy);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+        var handler = new UpsertScreeningRulesCommandHandler(dbContext);
+
+        var result = await handler.Handle(
+            new UpsertScreeningRulesCommand(
+                vacancy.Id,
+                [new ScreeningRule(1, ScreeningOperator.Equals, "Yes")]),
+            CancellationToken.None);
+
+        result.IsFailure.ShouldBeTrue();
+        var error = result.Error.ShouldBeOfType<ValidationError>();
+        error.Code.ShouldBe("Vacancies.Invalid");
+        error.Errors["status"].ShouldHaveSingleItem()
+            .ShouldBe("A closed vacancy must be reopened before its Screening Rules can be changed.");
+        (await dbContext.ScreeningRuleSets.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Handle_Should_ReturnInvalid_WhenRuleDoesNotReferenceTheFormSnapshot() // domain: Screening Rules reference form columns by ordinal
+    {
+        await using var dbContext = new TestDbContext();
+        var vacancy = await SeedVacancyWithLayoutAsync(dbContext);
+        var handler = new UpsertScreeningRulesCommandHandler(dbContext);
+
+        var result = await handler.Handle(
+            new UpsertScreeningRulesCommand(
+                vacancy.Id,
+                [new ScreeningRule(4, ScreeningOperator.Equals, "Yes")]),
+            CancellationToken.None);
+
+        result.IsFailure.ShouldBeTrue();
+        var error = result.Error.ShouldBeOfType<ValidationError>();
+        error.Code.ShouldBe("ScreeningRules.Invalid");
+        error.Errors.ShouldContainKey("rules[0].ordinal");
+        (await dbContext.ScreeningRuleSets.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Handle_Should_PersistRulesAndRaiseDomainEvent_WhenVacancyIsOpen() // domain: Screening Rules are vacancy-owned and live
+    {
+        await using var dbContext = new TestDbContext();
+        var vacancy = await SeedVacancyWithLayoutAsync(dbContext);
+        var handler = new UpsertScreeningRulesCommandHandler(dbContext);
+
+        var result = await handler.Handle(
+            new UpsertScreeningRulesCommand(
+                vacancy.Id,
+                [new ScreeningRule(3, ScreeningOperator.Equals, "  Yes  ")]),
+            CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.VacancyId.ShouldBe(vacancy.Id);
+        result.Value.Rules.ShouldBe([
+            new ScreeningRuleResponse(3, "equals", "Yes")
+        ]);
+        var persisted = await dbContext.ScreeningRuleSets.SingleAsync();
+        persisted.VacancyId.ShouldBe(vacancy.Id);
+        persisted.Rules.ShouldBe([
+            new ScreeningRule(3, ScreeningOperator.Equals, "Yes")
+        ]);
+        vacancy.DomainEvents.ShouldContain(item => item is ScreeningRuleSetUpsertedDomainEvent);
+    }
+
+    [Fact]
+    public async Task Handle_Should_RecomputeActiveRoundScreeningAndLeaveClosedRoundFrozen_WhenRulesChange()
+    {
+        await using var dbContext = new TestDbContext();
+        var vacancy = await SeedVacancyWithLayoutAsync(dbContext);
+        var layout = await dbContext.FormLayouts.SingleAsync();
+        var closedRound = vacancy.Rounds.Single();
+        var importedAt = new DateTimeOffset(2026, 9, 18, 10, 0, 0, TimeSpan.Zero);
+
+        var closedCandidate = AddFormCandidate(closedRound.Id, ["2026-09-18T10:00:00Z", "Closed", "closed@example.com", "No"], importedAt);
+        dbContext.Candidates.Add(closedCandidate);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var handler = new UpsertScreeningRulesCommandHandler(dbContext);
+        (await handler.Handle(
+            new UpsertScreeningRulesCommand(
+                vacancy.Id,
+                [new ScreeningRule(3, ScreeningOperator.Equals, "no")]),
+            CancellationToken.None)).IsSuccess.ShouldBeTrue();
+
+        vacancy.CloseRound(closedRound.Id, importedAt.AddHours(1)).IsSuccess.ShouldBeTrue();
+        var activeRound = vacancy.CreateRound("Wave 2").Value;
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var activeScreened = AddFormCandidate(activeRound.Id, ["2026-09-19T10:00:00Z", "Active No", "no@example.com", "\tNo\n"], importedAt);
+        var activePassing = AddFormCandidate(activeRound.Id, ["2026-09-19T11:00:00Z", "Active Yes", "yes@example.com", "Yes"], importedAt);
+        var activeEmail = CandidateTestData.CreateCandidate(activeRound.Id);
+        activeScreened.RefreshScreening(layout, await dbContext.ScreeningRuleSets.SingleAsync());
+        dbContext.Candidates.AddRange(activeScreened, activePassing, activeEmail);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var updateResult = await handler.Handle(
+            new UpsertScreeningRulesCommand(
+                vacancy.Id,
+                [new ScreeningRule(3, ScreeningOperator.Equals, "yes")]),
+            CancellationToken.None);
+
+        updateResult.IsSuccess.ShouldBeTrue();
+        var persistedClosed = await dbContext.Candidates.AsNoTracking().SingleAsync(c => c.Id == closedCandidate.Id);
+        var persistedActiveNo = await dbContext.Candidates.AsNoTracking().SingleAsync(c => c.Id == activeScreened.Id);
+        var persistedActiveYes = await dbContext.Candidates.AsNoTracking().SingleAsync(c => c.Id == activePassing.Id);
+        var persistedEmail = await dbContext.Candidates.AsNoTracking().SingleAsync(c => c.Id == activeEmail.Id);
+
+        persistedClosed.ScreenedOut.ShouldBeTrue();
+        persistedClosed.FiredRules.ShouldHaveSingleItem().Display.ShouldBe("Availability · equals \"no\"");
+        persistedActiveNo.ScreenedOut.ShouldBeFalse();
+        persistedActiveNo.FiredRules.ShouldBeEmpty();
+        persistedActiveYes.ScreenedOut.ShouldBeTrue();
+        persistedActiveYes.FiredRules.ShouldHaveSingleItem().Display.ShouldBe("Availability · equals \"yes\"");
+        persistedEmail.ScreenedOut.ShouldBeFalse();
+    }
+
+    private static Candidate AddFormCandidate(
+        long roundId,
+        IReadOnlyList<string> cells,
+        DateTimeOffset importedAt)
+    {
+        var candidate = Candidate.ImportForm(new CandidateFormImportData(roundId, importedAt)).Value;
+        candidate.AddFormResponse(
+            new CandidateFormResponseData(cells, cells[0], importedAt, cells[2], importedAt),
+            currentResponse: null,
+            isResubmitted: false).IsSuccess.ShouldBeTrue();
+        return candidate;
+    }
+
+    private static async Task<Vacancy> SeedVacancyWithLayoutAsync(TestDbContext dbContext)
+    {
+        var vacancy = CandidateTestData.CreateVacancy();
+        dbContext.Vacancies.Add(vacancy);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var layoutResult = FormLayout.Create(
+            vacancy.Id,
+            ["Timestamp", "Name", "Email", "Availability"],
+            new FormLayoutDefinition([
+                new FormLayoutColumn(1, FormLayoutRole.Name, null),
+                new FormLayoutColumn(2, FormLayoutRole.ContactEmail, null),
+                new FormLayoutColumn(3, null, "Availability")
+            ]));
+        layoutResult.IsSuccess.ShouldBeTrue();
+        dbContext.FormLayouts.Add(layoutResult.Value);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+        return vacancy;
+    }
+}

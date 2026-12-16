@@ -2,3 +2,6 @@
 private-files/
 obj
 bin
+secrets/
+.env
+.env.*

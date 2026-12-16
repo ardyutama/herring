@@ -2,7 +2,6 @@ using hr_sat.Application.Abstractions.Data;
 using hr_sat.Application.Abstractions.Messaging;
 using hr_sat.Application.Features.Shared;
 using hr_sat.Domain;
-using hr_sat.Domain.Vacancies;
 using Microsoft.EntityFrameworkCore;
 
 namespace hr_sat.Application.Features.IntakeRounds.Close;
@@ -36,7 +35,7 @@ internal sealed class CloseIntakeRoundCommandHandler(
             round.IsOpen ? "open" : "closed",
             round.ClosedAt,
             await dbContext.Candidates.CountAsync(
-                candidate => candidate.IntakeRoundId == round.Id,
+                candidate => candidate.IntakeRoundId == command.RoundId,
                 cancellationToken));
     }
 }

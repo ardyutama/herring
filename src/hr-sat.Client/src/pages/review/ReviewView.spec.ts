@@ -3,6 +3,8 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import ReviewView from './ReviewView.vue'
+import SpecAppShell from './SpecAppShell.vue'
+import { formatReceivedAt } from '@/features/candidates/format'
 
 const toastAdd = vi.fn()
 
@@ -93,6 +95,7 @@ function candidateDetails(id: number, overrides: Record<string, unknown> = {}) {
     priorApplications: [],
     fullName: name,
     contactEmail: `candidate${id}@mail.com`,
+    contactPhone: null,
     notes: null,
     requirementReviews: [
       { requirementId: 11, confirmed: id === 1 },
@@ -105,6 +108,10 @@ function candidateDetails(id: number, overrides: Record<string, unknown> = {}) {
     sourceBodyText: 'Please find my CV attached.',
     sourceSentAt: '2026-08-10T09:00:00Z',
     sourceOriginalFilename: `${id}.eml`,
+    // Email-source defaults (issue 04); the form variant overrides them below.
+    intakeSource: 'email',
+    isResubmitted: false,
+    formResponses: [] as Record<string, unknown>[],
     documents: [
       {
         id: id * 10,
@@ -116,6 +123,67 @@ function candidateDetails(id: number, overrides: Record<string, unknown> = {}) {
     ],
     ...overrides,
   }
+}
+
+// The Form Layout GET wire shape spells roles lowercased (see form-layout/api.ts);
+// the review page fetches it lazily, only for form-sourced candidates. The
+// columns are deliberately unordered: the panel must sort by ordinal.
+function formLayoutDto(overrides: Partial<Record<string, unknown>> = {}) {
+  return {
+    id: 5,
+    vacancyId: 1,
+    headerSnapshot: ['Timestamp', 'Nama Lengkap', 'Email aktif', 'CV link', 'Pengalaman kerja', 'Posisi'],
+    columns: [
+      { ordinal: 1, role: 'name', label: null },
+      { ordinal: 2, role: 'contactemail', label: null },
+      { ordinal: 3, role: 'cvlink', label: null },
+      { ordinal: 5, role: null, label: null },
+      { ordinal: 4, role: null, label: 'Experience' },
+    ],
+    isValid: true,
+    candidatesUpdated: 0,
+    typedOverridesKept: 0,
+    ...overrides,
+  }
+}
+
+function formResponse(cells: string[], overrides: Record<string, unknown> = {}) {
+  return {
+    cells,
+    formTimestampRaw: '2026-09-12T09:58:00Z',
+    formTimestampParsed: '2026-09-12T09:58:00Z',
+    isCurrent: true,
+    importedAt: '2026-09-12T10:00:00Z',
+    ...overrides,
+  }
+}
+
+// A form-sourced candidate: no source email, no local PDFs; the stored raw
+// Form Response row carries the details prefill, the CV link, and the answers.
+function formCandidateDetails(id: number, overrides: Record<string, unknown> = {}) {
+  return candidateDetails(id, {
+    intakeSource: 'form',
+    fullName: 'Siti Rahma',
+    contactEmail: 'siti@example.com',
+    sourceSenderName: null,
+    sourceSenderEmail: null,
+    sourceSubject: null,
+    sourceBodyText: null,
+    sourceSentAt: null,
+    sourceOriginalFilename: null,
+    documents: [],
+    formResponses: [
+      formResponse([
+        '2026-09-12T09:58:00Z',
+        'Siti Rahma',
+        'siti@example.com',
+        'https://drive.example.test/cv/siti',
+        '3 years, PT X\nShift rotation',
+        'Operator produksi',
+      ]),
+    ],
+    ...overrides,
+  })
 }
 
 interface CapturedRequest {
@@ -130,6 +198,8 @@ function stubApi(
     candidates?: ReturnType<typeof candidateSummary>[]
     details?: Record<number, Record<string, unknown>>
     vacancy?: Record<string, unknown>
+    formLayout?: Record<string, unknown>
+    formLayoutError?: { problem: unknown; status: number }
     mutationError?: { path: string; problem: unknown; status: number }
   } = {},
 ) {
@@ -152,8 +222,10 @@ function stubApi(
       return Promise.resolve(
         jsonResponse(
           candidateDetails(id, {
+            ...options.details?.[id],
             fullName: body?.fullName,
             contactEmail: body?.contactEmail,
+            contactPhone: body?.contactPhone ?? null,
           }),
         ),
       )
@@ -213,7 +285,9 @@ function stubApi(
       const id = Number(detailsMatch[1])
       return Promise.resolve(jsonResponse(options.details?.[id] ?? candidateDetails(id)))
     }
-    if (method === 'GET' && url.endsWith('/candidates')) {
+    // The review queue is server-filtered: it always carries a query string
+    // when filters are active, so match the path, never the tail.
+    if (method === 'GET' && url.includes('/review-queue')) {
       return Promise.resolve(
         jsonResponse(
           options.candidates ??
@@ -224,13 +298,23 @@ function stubApi(
     if (method === 'GET' && url.endsWith('/vacancies/1')) {
       return Promise.resolve(jsonResponse(options.vacancy ?? vacancyDetails()))
     }
+    // Option-gated on purpose: the review page must never fetch a layout for an
+    // email candidate, so the unstubbed-fetch throw below stays the tripwire.
+    if (method === 'GET' && url.endsWith('/form-layout')) {
+      if (options.formLayoutError) {
+        return Promise.resolve(
+          jsonResponse(options.formLayoutError.problem, options.formLayoutError.status),
+        )
+      }
+      if (options.formLayout) {
+        return Promise.resolve(jsonResponse(options.formLayout))
+      }
+    }
     throw new Error(`Unstubbed fetch: ${method} ${url}`)
   })
   vi.stubGlobal('fetch', mock)
   return { requests }
 }
-
-const Harness = { template: '<router-view />' }
 
 async function mountReview(
   startCandidateId = '1',
@@ -256,7 +340,9 @@ async function mountReview(
     params: { id: '1', roundId: '1', candidateId: startCandidateId },
     query,
   })
-  const wrapper = mount(Harness, { attachTo: document.body, global: { plugins: [router] } })
+  // The UApp shell provides the TooltipProvider the review header's
+  // Resubmitted tooltip injects (a bare router-view mount crashes on it).
+  const wrapper = mount(SpecAppShell, { attachTo: document.body, global: { plugins: [router] } })
   return { wrapper, router }
 }
 
@@ -289,6 +375,7 @@ async function openOutcomeMenu(wrapper: VueWrapper) {
 
 afterEach(() => {
   vi.clearAllMocks()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
 })
@@ -436,6 +523,61 @@ describe('ReviewView', () => {
     wrapper.unmount()
   })
 
+  it('domain: a screened-out candidate shows the screening notice with its fired rules', async () => {
+    stubApi({
+      details: {
+        1: candidateDetails(1, {
+          screening: {
+            screenedOut: true,
+            firedRules: [
+              { index: 0, display: 'Pengalaman kerja contains "fresh graduate"' },
+              { index: 1, display: 'Email aktif is empty' },
+            ],
+          },
+        }),
+      },
+    })
+    const { wrapper } = await mountReview()
+    await flushPromises()
+
+    const notice = wrapper.find('[data-testid="screened-out-notice"]')
+    expect(notice.exists()).toBe(true)
+    expect(notice.text()).toContain('Screened out by 2 rules')
+    expect(notice.text()).toContain('Pengalaman kerja contains "fresh graduate"')
+    expect(notice.text()).toContain('Email aktif is empty')
+    expect(notice.text()).toContain('Screening never decides for you')
+    wrapper.unmount()
+  })
+
+  it('domain: a single fired rule singularizes the screening notice title', async () => {
+    stubApi({
+      details: {
+        1: candidateDetails(1, {
+          screening: {
+            screenedOut: true,
+            firedRules: [{ index: 0, display: 'Email aktif is empty' }],
+          },
+        }),
+      },
+    })
+    const { wrapper } = await mountReview()
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="screened-out-notice"]').text()).toContain(
+      'Screened out by 1 rule',
+    )
+    wrapper.unmount()
+  })
+
+  it('domain: a candidate screening never evaluated renders no notice', async () => {
+    stubApi()
+    const { wrapper } = await mountReview()
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="screened-out-notice"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('Promote: the review details show promotion history only when provenance exists', async () => {
     stubApi({
       details: {
@@ -546,19 +688,18 @@ describe('ReviewView', () => {
   })
 
   it('US-17: HR reviews the sorted, filtered candidate queue', async () => {
-    stubApi({
+    // The server filters and sorts: the stub returns the already-narrowed
+    // queue (oldest first: Bob 08-20, then Jane 08-30) and the test asserts
+    // the request carried the list's URL state.
+    const { requests } = stubApi({
       candidates: [
-        candidateSummary(1, {
-          reviewStatus: 'shortlisted',
-          sourceSentAt: '2026-08-30T09:00:00Z',
-        }),
         candidateSummary(2, {
           reviewStatus: 'shortlisted',
           sourceSentAt: '2026-08-20T09:00:00Z',
         }),
-        candidateSummary(3, {
-          reviewStatus: 'new',
-          sourceSentAt: '2026-08-10T09:00:00Z',
+        candidateSummary(1, {
+          reviewStatus: 'shortlisted',
+          sourceSentAt: '2026-08-30T09:00:00Z',
         }),
       ],
     })
@@ -567,6 +708,10 @@ describe('ReviewView', () => {
       sort: 'oldest',
     })
     await flushPromises()
+
+    const queueRequest = requests.find((request) => request.url.includes('/review-queue'))
+    expect(queueRequest?.url).toContain('status=shortlisted')
+    expect(queueRequest?.url).toContain('sort=oldest')
 
     expect(wrapper.text()).toContain('Bob Builder')
     expect(wrapper.text()).toContain('1 / 2')
@@ -749,6 +894,7 @@ describe('ReviewView', () => {
     expect(detailsRequest?.body).toEqual({
       fullName: 'Updated Jane',
       contactEmail: 'updated.jane@mail.com',
+      contactPhone: null,
     })
     wrapper.unmount()
   })
@@ -787,6 +933,68 @@ describe('ReviewView', () => {
       (request) => request.method === 'PUT' && request.url.endsWith('/candidates/1/notes'),
     )
     expect(notesRequest?.body).toEqual({ notes: 'candidate' })
+    wrapper.unmount()
+  })
+
+  it('US-17: phrase chips below Notes mark the draft with one click', async () => {
+    const { requests } = stubApi()
+    const { wrapper } = await mountReview()
+    await flushPromises()
+
+    const phrases = wrapper.find('[aria-label="Note phrases"]')
+    expect(phrases.exists(), 'the phrase chips render below the Notes textarea').toBe(true)
+    expect(phrases.text()).toContain('Replacements')
+    expect(phrases.text()).toContain('Additionals')
+    expect(phrases.text()).toContain('Alt+1')
+
+    const notes = wrapper.find('textarea[aria-label="Candidate notes"]')
+    const notesElement = notes.element as HTMLTextAreaElement
+    await notes.setValue('Strong on VAT')
+    notesElement.setSelectionRange(notesElement.value.length, notesElement.value.length)
+
+    // An Additional appends at the caret with a joining space.
+    await findButton(wrapper, 'Additional manpower').trigger('click')
+    expect(notesElement.value).toBe('Strong on VAT Additional manpower')
+    expect(document.activeElement).toBe(notesElement)
+
+    // A Replacement overwrites only the marked span when one is selected.
+    notesElement.setSelectionRange(0, 'Strong on VAT'.length)
+    await findButton(wrapper, 'Replacement — runaway').trigger('click')
+    expect(notesElement.value).toBe('Replacement — runaway Additional manpower')
+
+    // A Replacement with a collapsed caret overwrites the whole draft.
+    await findButton(wrapper, 'Replacement — resigned').trigger('click')
+    expect(notesElement.value).toBe('Replacement — resigned')
+
+    // Chips edit the draft only; nothing persists until a commit path runs.
+    expect(
+      requests.some((request) => request.method === 'PUT' && request.url.endsWith('/notes')),
+    ).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('US-17: Alt+digit inserts the matching phrase only while Notes is focused', async () => {
+    stubApi()
+    const { wrapper } = await mountReview()
+    await flushPromises()
+
+    const notes = wrapper.find('textarea[aria-label="Candidate notes"]')
+    const notesElement = notes.element as HTMLTextAreaElement
+
+    // Triage mode: Alt+1 stays inert while Notes is not focused.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', code: 'Digit1', altKey: true }))
+    await flushPromises()
+    expect(notesElement.value).toBe('')
+
+    notesElement.focus()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', code: 'Digit1', altKey: true }))
+    await flushPromises()
+    expect(notesElement.value).toBe('Replacement — runaway')
+
+    // The numbering runs flat across both groups: 3 is the single Additional.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '3', code: 'Digit3', altKey: true }))
+    await flushPromises()
+    expect(notesElement.value).toBe('Replacement — runaway Additional manpower')
     wrapper.unmount()
   })
 
@@ -829,6 +1037,8 @@ describe('ReviewView', () => {
     expect(dialog?.textContent).toContain('Edit candidate details')
     expect(dialog?.textContent).toContain('Open/close source email')
     expect(dialog?.textContent).toContain('Toggle requirement by position')
+    expect(dialog?.textContent).toContain('Open CV link in a new tab')
+    expect(dialog?.textContent).toContain('Triage mode, form candidates')
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 's' }))
     await flushPromises()
@@ -1043,7 +1253,7 @@ describe('ReviewView', () => {
       if (/\/candidates\/\d+$/.test(url)) {
         return Promise.resolve(jsonResponse(candidateDetails(1)))
       }
-      if (url.endsWith('/candidates')) {
+      if (url.includes('/review-queue')) {
         return Promise.resolve(jsonResponse([candidateSummary(1), candidateSummary(2)]))
       }
       if (url.endsWith('/vacancies/1')) {
@@ -1144,9 +1354,90 @@ describe('ReviewView', () => {
     expect(detailsRequest?.body).toEqual({
       fullName: 'Jane Updated',
       contactEmail: 'jane.updated@mail.com',
+      contactPhone: null,
     })
     expect(wrapper.text()).toContain('Jane Updated')
     expect(wrapper.text()).toContain('jane.updated@mail.com')
+    wrapper.unmount()
+  })
+
+  it('US-17: editing candidate name preserves a pre-filled contact phone', async () => {
+    const { requests } = stubApi({
+      details: {
+        1: formCandidateDetails(1, { contactPhone: '+62 812-3456-7890' }),
+      },
+    })
+    const { wrapper } = await mountReview()
+    await flushPromises()
+
+    const detailsSection = wrapper.find('section[aria-label="Candidate details"]')
+    expect(detailsSection.text()).toContain('+62 812-3456-7890')
+
+    await findButton(wrapper, 'Edit').trigger('click')
+    const phoneInput = wrapper.find('input[aria-label="Candidate phone"]')
+    expect((phoneInput.element as HTMLInputElement).value).toBe('+62 812-3456-7890')
+
+    await wrapper.find('input[aria-label="Candidate name"]').setValue('Siti Rahma Putri')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    const detailsRequest = requests.find(
+      (request) => request.method === 'PUT' && request.url.endsWith('/candidates/1/details'),
+    )
+    expect(detailsRequest?.body).toEqual({
+      fullName: 'Siti Rahma Putri',
+      contactEmail: 'siti@example.com',
+      contactPhone: '+62 812-3456-7890',
+    })
+    expect(detailsSection.text()).toContain('Siti Rahma Putri')
+    expect(detailsSection.text()).toContain('+62 812-3456-7890')
+    wrapper.unmount()
+  })
+
+  it('US-17: HR can edit, validate, and clear contact phone in candidate details', async () => {
+    const { requests } = stubApi({
+      details: { 1: candidateDetails(1, { contactPhone: '+62 811-0000' }) },
+    })
+    const { wrapper } = await mountReview()
+    await flushPromises()
+
+    await findButton(wrapper, 'Edit').trigger('click')
+    const phoneInput = wrapper.find('input[aria-label="Candidate phone"]')
+
+    await phoneInput.setValue('9'.repeat(101))
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Phone must be 100 characters or fewer.')
+    expect(requests.some((request) => request.url.endsWith('/details'))).toBe(false)
+
+    await phoneInput.setValue('  +62 813-9999  ')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(
+      requests.find((request) => request.url.endsWith('/candidates/1/details'))?.body,
+    ).toEqual({
+      fullName: 'Jane Doe',
+      contactEmail: 'candidate1@mail.com',
+      contactPhone: '+62 813-9999',
+    })
+    expect(wrapper.find('section[aria-label="Candidate details"]').text()).toContain('+62 813-9999')
+
+    await findButton(wrapper, 'Edit').trigger('click')
+    await wrapper.find('input[aria-label="Candidate phone"]').setValue('   ')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    const detailsRequests = requests.filter((request) =>
+      request.url.endsWith('/candidates/1/details'),
+    )
+    expect(detailsRequests.at(-1)?.body).toEqual({
+      fullName: 'Jane Doe',
+      contactEmail: 'candidate1@mail.com',
+      contactPhone: null,
+    })
+    expect(wrapper.find('section[aria-label="Candidate details"]').text()).not.toContain('+62 813-9999')
     wrapper.unmount()
   })
 
@@ -1191,10 +1482,13 @@ describe('ReviewView', () => {
   })
 
   it('domain: a closed round keeps the review workspace readable but read-only', async () => {
-    stubApi({
+    const { requests } = stubApi({
       vacancy: vacancyDetails({
         rounds: [openRound({ status: 'closed', closedAt: '2026-09-05T00:00:00Z' })],
       }),
+      details: {
+        1: candidateDetails(1, { reviewStatus: 'shortlisted', notes: 'Existing note' }),
+      },
     })
     const { wrapper } = await mountReview()
     await flushPromises()
@@ -1204,6 +1498,48 @@ describe('ReviewView', () => {
     expect(wrapper.text()).toContain('Review data is read-only')
     expect(wrapper.text()).toContain('Jane Doe')
     expect(wrapper.text()).toContain('1 / 3 confirmed')
+
+    // Candidate details edit button and E shortcut are unavailable.
+    expect(hasButton(wrapper, 'Edit')).toBe(false)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }))
+    await flushPromises()
+    expect(wrapper.find('form').exists()).toBe(false)
+
+    // Note phrase chips are disabled and Alt+1..3 stay inert even when Notes is focused.
+    const phraseButtons = wrapper.findAll('[aria-label="Note phrases"] button')
+    expect(phraseButtons.length).toBeGreaterThan(0)
+    for (const button of phraseButtons) {
+      expect(button.attributes('disabled')).toBeDefined()
+      await button.trigger('click')
+    }
+
+    const notes = wrapper.find('textarea[aria-label="Candidate notes"]')
+    const notesElement = notes.element as HTMLTextAreaElement
+    expect(notes.attributes('readonly')).toBeDefined()
+    expect(findButton(wrapper, 'Save notes').attributes('disabled')).toBeDefined()
+
+    notesElement.focus()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', code: 'Digit1', altKey: true }))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '3', code: 'Digit3', altKey: true }))
+    await flushPromises()
+    expect(notesElement.value).toBe('Existing note')
+
+    // Requirement checkboxes and review decision/requirement shortcuts are disabled.
+    const checkboxes = wrapper.findAll('section[aria-label="Manual requirement review"] input[type="checkbox"]')
+    for (const checkbox of checkboxes) {
+      expect(checkbox.attributes('disabled')).toBeDefined()
+    }
+    notesElement.blur()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '1' }))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r' }))
+    await flushPromises()
+
+    expect(requests.some((request) => request.method === 'PUT')).toBe(false)
+
+    // Hire outcome remains enabled because the vacancy is still open.
+    expect(wrapper.find('[aria-label="Hire outcomes"]').exists()).toBe(true)
+    const outcomeTrigger = wrapper.find('[aria-label="Set hire outcome"]')
+    expect(outcomeTrigger.attributes('disabled')).toBeUndefined()
     wrapper.unmount()
   })
 
@@ -1379,5 +1715,283 @@ describe('ReviewView', () => {
     expect(router.currentRoute.value.params.candidateId).toBe('1')
     expect(toastAdd).not.toHaveBeenCalled()
     wrapper.unmount()
+  })
+
+  // Issue 04: the workspace branches by Intake Source — a form-sourced
+  // candidate shows its Form Response as the dominant evidence.
+  describe('form-evidence variant', () => {
+    it('US-17: a form candidate renders the Form Answers panel instead of the CV viewer and source email', async () => {
+      const { requests } = stubApi({
+        details: { 1: formCandidateDetails(1) },
+        formLayout: formLayoutDto(),
+      })
+      const { wrapper } = await mountReview()
+      await flushPromises()
+
+      const panel = wrapper.find('[aria-label="Form answers"]')
+      expect(panel.exists()).toBe(true)
+      // Every other Picked Column is a Form Answer (CONTEXT.md): role-less
+      // columns only, in column order; the label leads and the header snapshot
+      // shows muted beside it when both exist.
+      const rows = panel
+        .findAll('dt')
+        .map((row) => row.text().replace(/\s+/g, ' ').trim())
+      expect(rows).toEqual(['4 · Experience · Pengalaman kerja', '5 · Posisi'])
+      const values = panel.findAll('dd')
+      expect(values[0]?.text()).toContain('3 years, PT X')
+      expect(values[0]?.text()).toContain('Shift rotation')
+      expect(values[1]?.text()).toBe('Operator produksi')
+
+      expect(wrapper.find('[aria-label="CV viewer"]').exists()).toBe(false)
+      expect(wrapper.find('[aria-label="Source email"]').exists()).toBe(false)
+      // The layout is vacancy-level configuration: fetched once, lazily.
+      expect(requests.filter((request) => request.url.endsWith('/form-layout'))).toHaveLength(1)
+      wrapper.unmount()
+    })
+
+    it('US-17: the header names the evidence source and links the stored CV in a new tab', async () => {
+      stubApi({
+        details: { 1: formCandidateDetails(1) },
+        formLayout: formLayoutDto(),
+      })
+      const { wrapper } = await mountReview()
+      await flushPromises()
+
+      expect(wrapper.text()).toContain('Form Response')
+      expect(wrapper.text()).toContain(
+        `Submitted ${formatReceivedAt('2026-09-12T09:58:00Z')}`,
+      )
+
+      const openCv = wrapper.find('a[href="https://drive.example.test/cv/siti"]')
+      expect(openCv.exists()).toBe(true)
+      expect(openCv.attributes('target')).toBe('_blank')
+      expect(openCv.attributes('rel')).toContain('noopener')
+      expect(openCv.attributes('aria-keyshortcuts')).toBe('C')
+      expect(openCv.text()).toContain('Open CV')
+      wrapper.unmount()
+    })
+
+    it('US-17: C opens the stored CV link, and typing c inside Notes does not', async () => {
+      const windowOpen = vi.spyOn(window, 'open').mockImplementation(() => null)
+      stubApi({
+        details: { 1: formCandidateDetails(1) },
+        formLayout: formLayoutDto(),
+      })
+      const { wrapper } = await mountReview()
+      await flushPromises()
+
+      const notes = wrapper.find('textarea[aria-label="Candidate notes"]')
+      notes.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true }))
+      await flushPromises()
+      expect(windowOpen).not.toHaveBeenCalled()
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c' }))
+      await flushPromises()
+      expect(windowOpen).toHaveBeenCalledWith(
+        'https://drive.example.test/cv/siti',
+        '_blank',
+        'noopener',
+      )
+      windowOpen.mockRestore()
+      wrapper.unmount()
+    })
+
+    it('US-17: an empty CV link cell renders a disabled "No CV link" button and C stays inert', async () => {
+      const windowOpen = vi.spyOn(window, 'open').mockImplementation(() => null)
+      stubApi({
+        details: {
+          1: formCandidateDetails(1, {
+            formResponses: [
+              formResponse(['2026-09-12T09:58:00Z', 'Joko', 'joko@example.com', '   ', '2 years', 'Operator']),
+            ],
+          }),
+        },
+        formLayout: formLayoutDto(),
+      })
+      const { wrapper } = await mountReview()
+      await flushPromises()
+
+      // The gap is never hidden: a disabled button with gap copy stands in.
+      const noCvLink = wrapper
+        .findAll('button')
+        .find((button) => button.text().includes('No CV link'))
+      expect(noCvLink, 'a disabled "No CV link" button').toBeDefined()
+      expect(noCvLink?.attributes('disabled')).toBeDefined()
+      expect(wrapper.find('a[aria-keyshortcuts="C"]').exists()).toBe(false)
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c' }))
+      await flushPromises()
+      expect(windowOpen).not.toHaveBeenCalled()
+      windowOpen.mockRestore()
+      wrapper.unmount()
+    })
+
+    it.each(['Belum ada', 'javascript:alert(1)', 'data:text/html,hi', 'ftp://example.com/cv'])(
+      'US-17: non-http(s) CV link cell %s renders a disabled "No CV link" button and keeps C inert',
+      async (unsafeCell) => {
+        const windowOpen = vi.spyOn(window, 'open').mockImplementation(() => null)
+        stubApi({
+          details: {
+            1: formCandidateDetails(1, {
+              formResponses: [
+                formResponse([
+                  '2026-09-12T09:58:00Z',
+                  'Joko',
+                  'joko@example.com',
+                  unsafeCell,
+                  '2 years',
+                  'Operator',
+                ]),
+              ],
+            }),
+          },
+          formLayout: formLayoutDto(),
+        })
+        const { wrapper } = await mountReview()
+        await flushPromises()
+
+        const noCvLink = wrapper
+          .findAll('button')
+          .find((button) => button.text().includes('No CV link'))
+        expect(noCvLink, 'a disabled "No CV link" button').toBeDefined()
+        expect(noCvLink?.attributes('disabled')).toBeDefined()
+        expect(wrapper.find('a[aria-keyshortcuts="C"]').exists()).toBe(false)
+
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c' }))
+        await flushPromises()
+        expect(windowOpen).not.toHaveBeenCalled()
+        windowOpen.mockRestore()
+        wrapper.unmount()
+      },
+    )
+
+    it('domain: a Resubmitted candidate is flagged in the review header', async () => {
+      stubApi({
+        details: { 1: formCandidateDetails(1, { isResubmitted: true }) },
+        formLayout: formLayoutDto(),
+      })
+      const { wrapper } = await mountReview()
+      await flushPromises()
+
+      expect(wrapper.text()).toContain('Resubmitted')
+      expect(wrapper.text()).toContain('Form Response')
+      wrapper.unmount()
+    })
+
+    it('US-17: the email variant keeps the CV viewer and source email and never fetches a form layout', async () => {
+      const { requests } = stubApi()
+      const { wrapper } = await mountReview()
+      await flushPromises()
+
+      expect(wrapper.find('[aria-label="CV viewer"]').exists()).toBe(true)
+      expect(wrapper.find('[aria-label="Source email"]').exists()).toBe(true)
+      expect(wrapper.find('[aria-label="Form answers"]').exists()).toBe(false)
+      expect(wrapper.find('a[aria-keyshortcuts="C"]').exists()).toBe(false)
+      expect(wrapper.text()).toContain('Source Email')
+      expect(wrapper.text()).not.toContain('Submitted')
+      expect(wrapper.text()).not.toContain('Form Response')
+      // The stub throws on any unstubbed fetch; reaching this assertion
+      // already proves no layout request fired — kept explicit as a tripwire.
+      expect(requests.some((request) => request.url.endsWith('/form-layout'))).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('US-17: decision shortcuts and auto-advance behave identically on the form variant', async () => {
+      const { requests } = stubApi({
+        candidateCount: 3,
+        details: { 1: formCandidateDetails(1) },
+        formLayout: formLayoutDto(),
+      })
+      const { wrapper, router } = await mountReview()
+      await flushPromises()
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 's' }))
+      await flushPromises()
+      expect(router.currentRoute.value.params.candidateId).toBe('2')
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f' }))
+      await flushPromises()
+      expect(router.currentRoute.value.params.candidateId).toBe('3')
+
+      // Nowhere to advance: deciding on the last candidate stays put.
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r' }))
+      await flushPromises()
+      expect(router.currentRoute.value.params.candidateId).toBe('3')
+
+      const decisions = requests.filter(
+        (request) => request.method === 'PUT' && request.url.endsWith('/review'),
+      )
+      expect(decisions.map((request) => request.body?.reviewStatus)).toEqual([
+        'shortlisted',
+        'flagged',
+        'rejected',
+      ])
+      wrapper.unmount()
+    })
+
+    it('domain: a form candidate whose vacancy has no layout sees the panel empty state, never an error', async () => {
+      stubApi({
+        details: { 1: formCandidateDetails(1) },
+        formLayoutError: {
+          problem: { title: 'FormLayouts.NotFound', detail: 'No form layout.' },
+          status: 404,
+        },
+      })
+      const { wrapper } = await mountReview()
+      await flushPromises()
+
+      const panel = wrapper.find('[aria-label="Form answers"]')
+      expect(panel.exists()).toBe(true)
+      expect(panel.text()).toContain('This response has no picked columns to show.')
+      expect(panel.find('[role="alert"]').exists()).toBe(false)
+      // No layout, no CV link: the header falls back to the visible gap state,
+      // and the form Timestamp (system data) still shows.
+      expect(hasButton(wrapper, 'No CV link')).toBe(true)
+      expect(wrapper.text()).toContain(
+        `Submitted ${formatReceivedAt('2026-09-12T09:58:00Z')}`,
+      )
+      wrapper.unmount()
+    })
+
+    it('domain: a failed layout fetch surfaces an inline error and Try again refetches', async () => {
+      let layoutCalls = 0
+      const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === undefined && url.endsWith('/form-layout')) {
+          layoutCalls += 1
+          return layoutCalls === 1
+            ? Promise.resolve(jsonResponse({ title: 'Server error' }, 500))
+            : Promise.resolve(jsonResponse(formLayoutDto()))
+        }
+        if (/\/candidates\/\d+$/.test(url)) {
+          return Promise.resolve(jsonResponse(formCandidateDetails(1)))
+        }
+        if (url.includes('/review-queue')) {
+          return Promise.resolve(jsonResponse([candidateSummary(1), candidateSummary(2)]))
+        }
+        if (url.endsWith('/vacancies/1')) {
+          return Promise.resolve(jsonResponse(vacancyDetails()))
+        }
+        throw new Error(`Unstubbed fetch: ${init?.method ?? 'GET'} ${url}`)
+      })
+      vi.stubGlobal('fetch', fetchMock)
+
+      const { wrapper } = await mountReview()
+      await flushPromises()
+
+      const alert = wrapper.find('[aria-label="Form answers"] [role="alert"]')
+      expect(alert.exists()).toBe(true)
+      expect(alert.text()).toContain("Couldn't load the form answers")
+
+      await findButton(wrapper, 'Try again').trigger('click')
+      await flushPromises()
+
+      expect(layoutCalls).toBe(2)
+      const panel = wrapper.find('[aria-label="Form answers"]')
+      expect(panel.find('[role="alert"]').exists()).toBe(false)
+      expect(panel.text()).toContain('Experience')
+      expect(panel.text()).toContain('Operator produksi')
+      wrapper.unmount()
+    })
   })
 })

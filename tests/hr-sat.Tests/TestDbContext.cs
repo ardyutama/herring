@@ -1,10 +1,14 @@
+using System.Text.Json;
 using hr_sat.Application.Abstractions.Data;
 using hr_sat.Domain.Candidates;
 using hr_sat.Domain.EmailTemplates;
 using hr_sat.Domain.IntakeRounds;
 using hr_sat.Domain.Vacancies;
+using hr_sat.Domain.Candidates.FormResponses;
+using hr_sat.Domain.Vacancies.FormLayouts;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -24,18 +28,28 @@ internal sealed class TestDbContext : DbContext, IApplicationDbContext
     public DbSet<VacancyRequirement> VacancyRequirements => Set<VacancyRequirement>();
     public DbSet<IntakeRound> IntakeRounds => Set<IntakeRound>();
     public DbSet<Candidate> Candidates => Set<Candidate>();
+    public DbSet<CandidateFormResponse> CandidateFormResponses => Set<CandidateFormResponse>();
     public DbSet<CandidateRequirementReview> CandidateRequirementReviews => Set<CandidateRequirementReview>();
     public DbSet<CvDocument> CvDocuments => Set<CvDocument>();
     public DbSet<PendingFileDeletion> PendingFileDeletions => Set<PendingFileDeletion>();
     public DbSet<EmailTemplate> EmailTemplates => Set<EmailTemplate>();
+    public DbSet<FormLayout> FormLayouts => Set<FormLayout>();
+    public DbSet<ScreeningRuleSet> ScreeningRuleSets => Set<ScreeningRuleSet>();
 
     public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken) =>
         Database.BeginTransactionAsync(cancellationToken);
 
-    public Task<Vacancy?> LockVacancyAsync(
+    public async Task<Vacancy?> FindVacancyForUpdateAsync(
         long id,
-        CancellationToken cancellationToken) =>
-        Vacancies.SingleOrDefaultAsync(vacancy => vacancy.Id == id, cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        if (Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("A transaction is required before reading a vacancy for update.");
+        }
+
+        return await Vacancies.SingleOrDefaultAsync(vacancy => vacancy.Id == id, cancellationToken);
+    }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
         optionsBuilder.UseSqlite(connection);
@@ -104,11 +118,34 @@ internal sealed class TestDbContext : DbContext, IApplicationDbContext
             entity.Property(candidate => candidate.IntakeRoundId).IsRequired();
             entity.Property(candidate => candidate.SourceSentAt)
                 .HasConversion(nullableDateTimeOffsetConverter);
+            entity.Property(candidate => candidate.ReceivedAt)
+                .HasConversion(nullableDateTimeOffsetConverter);
+            entity.Property(candidate => candidate.CvLink);
+            entity.Ignore(candidate => candidate.FiredRules);
             entity.Property(candidate => candidate.ImportedAt)
                 .HasConversion(dateTimeOffsetConverter);
             entity.Property(candidate => candidate.ReviewStatus).HasConversion<string>();
             entity.Property(candidate => candidate.HireOutcome).HasConversion<string>();
             entity.Property(candidate => candidate.ExtractionStatus).HasConversion<string>();
+            entity.Property(candidate => candidate.IntakeSource).HasConversion<string>();
+            entity.Property(candidate => candidate.FullNameProvenance).HasConversion<string>();
+            entity.Property(candidate => candidate.ContactEmailProvenance).HasConversion<string>();
+            entity.Property(candidate => candidate.ContactPhoneProvenance).HasConversion<string>();
+            entity.Property(candidate => candidate.IsResubmitted);
+            entity.Property(candidate => candidate.ScreenedOut);
+            entity.Property(candidate => candidate.ScreeningVerdict)
+                .HasConversion(
+                    verdict => verdict == null ? null : JsonSerializer.Serialize(verdict),
+                    json => json == null
+                        ? null
+                        : JsonSerializer.Deserialize<ScreeningRuleMatch[]>(json))
+                .Metadata.SetValueComparer(new ValueComparer<IReadOnlyList<ScreeningRuleMatch>?>(
+                    (left, right) => left == null && right == null ||
+                        left != null && right != null && left.SequenceEqual(right),
+                    value => value == null
+                        ? 0
+                        : value.Aggregate(0, (hash, item) => HashCode.Combine(hash, item.GetHashCode())),
+                    value => value == null ? null : value.ToArray()));
             entity.HasMany(candidate => candidate.CvDocuments)
                 .WithOne()
                 .HasForeignKey(document => document.CandidateId)
@@ -121,6 +158,30 @@ internal sealed class TestDbContext : DbContext, IApplicationDbContext
                 .UsePropertyAccessMode(PropertyAccessMode.Field);
             entity.Navigation(candidate => candidate.RequirementReviews)
                 .UsePropertyAccessMode(PropertyAccessMode.Field);
+            entity.HasMany(candidate => candidate.FormResponses)
+                .WithOne()
+                .HasForeignKey(response => response.CandidateId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.Navigation(candidate => candidate.FormResponses)
+                .UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        modelBuilder.Entity<CandidateFormResponse>(entity =>
+        {
+            entity.HasKey(response => response.Id);
+            entity.Property(response => response.Id).ValueGeneratedOnAdd();
+            entity.Property(response => response.Cells)
+                .HasConversion(
+                    cells => JsonSerializer.Serialize(cells),
+                    json => JsonSerializer.Deserialize<string[]>(json) ?? Array.Empty<string>());
+            entity.Property(response => response.FormTimestampParsed)
+                .HasConversion(nullableDateTimeOffsetConverter);
+            entity.Property(response => response.ImportedAt)
+                .HasConversion(dateTimeOffsetConverter);
+            entity.HasOne<Candidate>()
+                .WithMany(candidate => candidate.FormResponses)
+                .HasForeignKey(response => response.CandidateId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<CandidateRequirementReview>(entity =>
@@ -153,6 +214,38 @@ internal sealed class TestDbContext : DbContext, IApplicationDbContext
             entity.HasOne<Vacancy>()
                 .WithMany(vacancy => vacancy.EmailTemplates)
                 .HasForeignKey(template => template.VacancyId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<FormLayout>(entity =>
+        {
+            entity.HasKey(layout => layout.Id);
+            entity.Property(layout => layout.Id).ValueGeneratedOnAdd();
+            entity.Property(layout => layout.HeaderSnapshot)
+                .HasConversion(
+                    headers => JsonSerializer.Serialize(headers),
+                    json => JsonSerializer.Deserialize<string[]>(json) ?? Array.Empty<string>());
+            entity.Property(layout => layout.Columns)
+                .HasConversion(
+                    columns => JsonSerializer.Serialize(columns),
+                    json => JsonSerializer.Deserialize<FormLayoutColumn[]>(json) ?? Array.Empty<FormLayoutColumn>());
+            entity.HasOne<Vacancy>()
+                .WithOne(vacancy => vacancy.FormLayout)
+                .HasForeignKey<FormLayout>(layout => layout.VacancyId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ScreeningRuleSet>(entity =>
+        {
+            entity.HasKey(ruleSet => ruleSet.Id);
+            entity.Property(ruleSet => ruleSet.Id).ValueGeneratedOnAdd();
+            entity.Property(ruleSet => ruleSet.Rules)
+                .HasConversion(
+                    rules => JsonSerializer.Serialize(rules),
+                    json => JsonSerializer.Deserialize<ScreeningRule[]>(json) ?? Array.Empty<ScreeningRule>());
+            entity.HasOne<Vacancy>()
+                .WithOne(vacancy => vacancy.ScreeningRuleSet)
+                .HasForeignKey<ScreeningRuleSet>(ruleSet => ruleSet.VacancyId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

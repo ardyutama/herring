@@ -1,25 +1,45 @@
 <script setup lang="ts">
-import { computed, toRef } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, shallowRef, toRef, useTemplateRef } from 'vue'
+import { useRouter } from 'vue-router'
 import StatusBadge from '@/features/vacancies/components/StatusBadge.vue'
 import HiringPlanSummary from '@/features/vacancies/components/HiringPlanSummary.vue'
-import ImportCandidatesDialog from '@/features/candidates/components/ImportCandidatesDialog.vue'
+import ImportDialog from '@/features/import/components/ImportDialog.vue'
+import GuidedSetupDialog from '@/features/form-layout/components/GuidedSetupDialog.vue'
+import FormLayoutEditDialog from '@/features/form-layout/components/FormLayoutEditDialog.vue'
+import DriftDialog from '@/features/import-form/components/DriftDialog.vue'
+import FormLayoutSummary from '@/features/form-layout/components/FormLayoutSummary.vue'
 import CandidateDeleteDialog from '@/features/candidates/components/CandidateDeleteDialog.vue'
 import ImportResultList from '@/features/candidates/components/ImportResultList.vue'
 import CandidateList from '@/features/candidates/components/CandidateList.vue'
 import CandidateToolbar from '@/features/candidates/components/CandidateToolbar.vue'
+import { useCandidates } from '@/features/candidates/useCandidates'
 import RoundList from '@/features/intake-rounds/components/RoundList.vue'
 import CreateRoundDialog from '@/features/intake-rounds/components/CreateRoundDialog.vue'
 import CloseRoundDialog from '@/features/intake-rounds/components/CloseRoundDialog.vue'
+import { useIntakeRounds, roundDisplayName } from '@/features/intake-rounds/useIntakeRounds'
 import PromoteCandidatesDialog from '@/features/promote-candidates/components/PromoteCandidatesDialog.vue'
+import { usePromoteCandidates } from '@/features/promote-candidates/usePromoteCandidates'
 import EmailTemplatesDialog from '@/features/email-templates/components/EmailTemplatesDialog.vue'
 import PreparedMessageListDialog from '@/features/prepared-messages/components/PreparedMessageListDialog.vue'
-import { candidateFilterQuery, candidateFilterStateFromQuery } from '@/features/candidates/filter'
+import ScreeningSection from '@/features/screening/components/ScreeningSection.vue'
+import ScreeningRulesDialog from '@/features/screening/components/ScreeningRulesDialog.vue'
+import { useScreeningRules } from '@/features/screening/useScreeningRules'
+import { candidateFilterQuery } from '@/features/candidates/filter'
+import { problemMessage, problemMessageText } from '@/shared/problem-details'
 import { useActionDialog } from '@/shared/useActionDialog'
+import { useVacancyDetail } from '@/features/vacancy-detail/useVacancyDetail'
+import { useCloseVacancy } from '@/features/vacancy-detail/useCloseVacancy'
 import { useVacancyDetailFlow } from '@/features/vacancy-detail/useVacancyDetailFlow'
+import { useImportConsole } from '@/features/vacancy-detail/useImportConsole'
+import { useMessagingConsole } from '@/features/vacancy-detail/useMessagingConsole'
 import CloseVacancyDialog from '@/features/vacancy-detail/components/CloseVacancyDialog.vue'
-import { formatDate } from '@/features/vacancies/format'
+import { formatDate, progressPercent } from '@/features/vacancies/format'
+import { hiringShortage } from '@/features/vacancies/hiring'
 import type { CandidateSummary } from '@/features/candidates/api'
+import type {
+  EmailTemplateKind,
+  EmailTemplateWritePayload,
+} from '@/features/email-templates/api'
 import type { VacancyRound } from '@/features/vacancies/api'
 import CandidateListFallback from './CandidateListFallback.vue'
 
@@ -28,97 +48,228 @@ const props = defineProps<{
 }>()
 
 const router = useRouter()
-const route = useRoute()
+const vacancyId = toRef(props, 'id')
 
+// The leaf lifecycles, composed here — the view is the composition surface.
+const { vacancy, loadError, viewState, load } = useVacancyDetail(vacancyId)
+
+const rounds = computed<VacancyRound[]>(() => vacancy.value?.rounds ?? [])
+// The composer's refresh announcement reaches the rounds flow lazily: it is
+// only ever invoked from a create/close mutation, after composition below.
+const roundsFlow = useIntakeRounds(rounds, vacancyId, () => flow.refreshVacancyAndCandidates())
 const {
-  vacancy: {
-    vacancy,
-    loadError,
-    viewState,
-    load,
-    progress,
-    vacancyRequirements,
-    isClosed,
-    closingVacancy,
-    closeVacancy,
-  },
-  rounds: {
-    rounds,
-    closedRounds,
-    selectedRoundId,
-    selectRound,
-    canOpenRound,
-    roundShortage,
-    showRoundChrome,
-    showRoundManager,
-    roundManagementOpen,
-    openRoundManager,
-    creatingRound,
-    closingRound,
-    createRound,
-    closeRound,
-  },
-  promote: {
-    canPromote,
-    open: promoteOpen,
-    sourceRoundId: promoteSourceRoundId,
-    promotableCandidates,
-    sourceLoading: promoteSourceLoading,
-    sourceError: promoteSourceError,
-    selectedCandidateIds: promoteSelectedCandidateIds,
-    submitting: promoting,
-    submitError: promoteSubmitError,
-    canSubmit: canPromoteSubmit,
-    openDialog: openPromoteDialog,
-    submit: submitPromotions,
-  },
-  prepared: {
-    preparedOpen,
-    emailTemplatesOpen,
-    sendCandidates,
-    sendRoundName,
-    openPrepared,
-    openEmailTemplates,
-    messages: preparedMessages,
-    emailTemplates,
-    templateSources,
-  },
-  candidates: {
-    candidates,
-    candidatesError,
-    removing,
-    loadCandidates,
-    statusFilter,
-    outcomeFilter,
-    searchQuery,
-    receivedSort,
-    statusCounts,
-    outcomeCounts,
-    filteredCandidates,
-    listState,
-    toggleReceivedSort,
-    clearFilters,
-    candidatesReadonly,
-    deleteCandidate,
-  },
-  import: {
-    importing,
-    importError,
-    results,
-    clearError,
-    canImport,
-    importFiles,
-  },
-} = useVacancyDetailFlow(
-  toRef(props, 'id'),
-  candidateFilterStateFromQuery(route.query),
+  creating: creatingRound,
+  closing: closingRound,
+  canCreateRound,
+  create: createRoundAction,
+  close: closeRound,
+} = roundsFlow
+const closedRounds = roundsFlow.closedRounds
+const activeRound = roundsFlow.activeRound
+
+const flow = useVacancyDetailFlow({
+  vacancy,
+  rounds,
+  activeRound,
+  closedRounds,
+  reloadVacancy: load,
+  // Composed below; the composer invokes its reloads only from mutations and
+  // import outcomes, never during setup.
+  reloadCandidates: () => candidatesFlow.load(),
+  reloadLayout: () => importConsole.formLayout.load(),
+  reloadMessaging: () => messaging.messagingSummary.load(),
+})
+const {
+  selectedRoundId,
+  selectedRound,
+  selectRound,
+  isClosed,
+  candidatesReadonly,
+  canImport,
+  canPromote,
+} = flow
+
+const selectedRoundParam = computed(() =>
+  selectedRoundId.value === null ? '' : String(selectedRoundId.value),
+)
+const selectedRoundClosed = computed(() => selectedRound.value?.status === 'closed')
+const candidatesFlow = useCandidates(vacancyId, selectedRoundParam, {
+  vacancyClosed: isClosed,
+  hasActiveRound: computed(() => activeRound.value !== null),
+  selectedRoundClosed,
+})
+const {
+  response: candidatesResponse,
+  listState,
+  status: statusFilter,
+  outcome: outcomeFilter,
+  searchDraft,
+  screenedAll,
+  page,
+  receivedSort,
+  toggleReceivedSort,
+  clearFilters,
+  backToFirstPage,
+  pending: candidatesPending,
+  loadError: candidatesError,
+  viewState: candidatesViewState,
+  removing,
+  load: loadCandidates,
+  remove: removeCandidate,
+} = candidatesFlow
+
+// Saving rules reclassifies live; the modal-atomic cascade refreshes the list.
+const screeningFlow = useScreeningRules(
+  vacancyId,
+  computed(() => activeRound.value !== null),
+  flow.refreshVacancyAndCandidates,
 )
 
+const { closing: closingVacancy, close: closeVacancy } = useCloseVacancy(vacancy, load)
+
+// The import console composes the .eml and Form Response channels, the Form
+// Layout behind them, and the import-request dialog, and owns what crosses
+// between them. The view binds the console's coordinations and the leaves'
+// own state directly — the leaves arrive as whole instances; the console
+// forwards nothing member-wise (ticket: review adjudication 2026-09-20).
+const importConsole = useImportConsole({
+  vacancyId,
+  roundId: selectedRoundParam,
+  refreshVacancyAndCandidates: flow.refreshVacancyAndCandidates,
+  refreshVacancyCandidatesAndLayout: flow.refreshVacancyCandidatesAndLayout,
+})
+const { formImport } = importConsole
+const { emlImport: { results } } = importConsole
 const {
-  open: importOpen,
-  request: requestImport,
-  confirm: confirmImport,
-} = useActionDialog({ onReset: clearError })
+  layout: formLayoutMapping,
+  loadError: formLayoutLoadError,
+  viewState: formLayoutViewState,
+  saving: formLayoutSaving,
+  saveError: formLayoutSaveError,
+  load: loadFormLayout,
+} = importConsole.formLayout
+// Dialog v-models destructure to the top level: a nested member binding would
+// overwrite the computeds instead of writing through them. The refusal
+// dialogs' open models live on the import-form leaf, derived from its step
+// union (pack: dialog visibility).
+const {
+  requestImport,
+  importDialogOpen,
+  importAlert,
+  importBusy,
+  importEmlFiles,
+  importCsvFile,
+  layoutEditing,
+  openLayoutEdit,
+  saveLayoutEdit,
+} = importConsole
+const { guidedSetupOpen, headerDriftOpen } = formImport
+
+const {
+  open: promoteOpen,
+  sourceRoundId: promoteSourceRoundId,
+  promotableCandidates,
+  sourceLoading: promoteSourceLoading,
+  sourceError: promoteSourceError,
+  selectedCandidateIds: promoteSelectedCandidateIds,
+  submitting: promoting,
+  submitError: promoteSubmitError,
+  canSubmit: canPromoteSubmit,
+  openDialog: openPromoteDialog,
+  submit: submitPromotions,
+} = usePromoteCandidates(
+  vacancyId,
+  activeRound,
+  closedRounds,
+  canPromote,
+  flow.refreshVacancyAndCandidates,
+)
+
+// Vacancy rollup derivations for the header cards and dialogs.
+const progress = computed(() => (vacancy.value ? progressPercent(vacancy.value.progress) : 0))
+const roundShortage = computed(() => {
+  const hiring = vacancy.value?.hiring
+  return hiring ? hiringShortage(hiring) : null
+})
+const vacancyRequirements = computed(
+  () => vacancy.value?.requirements.map((requirement) => requirement.phrase) ?? [],
+)
+
+// The round manager is view UI state; the chrome flags derive over the flow's.
+const roundManagementOpen = shallowRef(false)
+const canOpenRound = computed(() => !isClosed.value && canCreateRound.value)
+const showRoundChrome = computed(() => rounds.value.length > 1 || roundManagementOpen.value)
+const showRoundManager = computed(
+  () =>
+    !isClosed.value &&
+    rounds.value.length === 1 &&
+    (activeRound.value !== null || candidatesViewState.value !== 'empty'),
+)
+
+function openRoundManager() {
+  roundManagementOpen.value = true
+}
+
+// The section hugs the toolbar/table edge-to-edge on every filtered state,
+// not just ready; the async states keep their padding.
+const candidateSectionFlush = computed(() => {
+  const kind = listState.value.kind
+  return (
+    kind === 'ready' ||
+    kind === 'no-matches' ||
+    kind === 'all-screened' ||
+    kind === 'stale-page'
+  )
+})
+
+// The messaging console composes the round's messaging summary, the Prepared
+// Message list, and the Email Templates flow, and owns what crosses between
+// them — the send scope, the dialog open flags, and the templates-revision
+// signal. The view binds the console's coordinations and the leaves' own
+// state directly — the leaves arrive as whole instances (ticket:
+// messaging-console-seam 2026-09-20); only the router navigation and the
+// save/remove settle mediation stay here.
+const messaging = useMessagingConsole({
+  vacancyId,
+  roundId: selectedRoundParam,
+  selectedRound,
+})
+const { preparedMessages, emailTemplates } = messaging
+const messagingSummaries = messaging.messagingSummary.summaries
+// Dialog v-models destructure to the top level (see the import console above).
+const {
+  preparedOpen,
+  emailTemplatesOpen,
+  sendCandidates,
+  sendRoundName,
+  openPrepared,
+  openEmailTemplates,
+} = messaging
+
+// The dialog emits save/remove; the view owns the try/catch and settles the
+// outcome back through the dialog's exposed handles (canonical form-dialog seam).
+const emailTemplatesDialog = useTemplateRef<InstanceType<typeof EmailTemplatesDialog>>(
+  'emailTemplatesDialog',
+)
+
+async function onEmailTemplateSave(kind: EmailTemplateKind, payload: EmailTemplateWritePayload) {
+  try {
+    await emailTemplates.save(kind, payload)
+    emailTemplatesDialog.value?.saveSucceeded()
+  } catch (error) {
+    emailTemplatesDialog.value?.saveFailed(error)
+  }
+}
+
+async function onEmailTemplateRemove(kind: EmailTemplateKind) {
+  try {
+    await emailTemplates.remove(kind)
+    emailTemplatesDialog.value?.removeSettled(kind)
+  } catch (error) {
+    emailTemplatesDialog.value?.removeSettled(kind, error)
+  }
+}
+
 const {
   open: deleteOpen,
   payload: deletingCandidate,
@@ -148,20 +299,20 @@ function openReviewFromPrepared(candidate: CandidateSummary) {
   openReview(candidate)
 }
 
-function openImport() {
-  requestImport()
-}
-
-async function onFiles(files: File[]) {
-  await confirmImport(() => importFiles(files))
-}
-
 function openCreateRound() {
   requestCreateRound()
 }
 
 async function onCreateRoundSubmit(payload: { name: string | null }) {
-  await confirmCreateRound(() => createRound(payload.name))
+  await confirmCreateRound(async () => {
+    const created = await createRoundAction(payload.name)
+    if (created === null) {
+      return false
+    }
+    // The new round becomes the selected one.
+    selectRound(created)
+    return true
+  })
 }
 
 function requestCloseRound(round: VacancyRound) {
@@ -181,7 +332,22 @@ function requestDeleteCandidate(candidate: CandidateSummary) {
 }
 
 async function confirmDeleteCandidate() {
-  await confirmDelete(async (candidate) => (candidate ? deleteCandidate(candidate) : false))
+  await confirmDelete(async (candidate) => {
+    if (candidate === null) {
+      return false
+    }
+    try {
+      await removeCandidate(candidate)
+      await flow.refreshVacancyAndCandidates()
+      return null
+    } catch (error) {
+      const message = problemMessage(error, 'Something went wrong')
+      if (message.kind !== 'failure') {
+        await flow.refreshVacancyAndCandidates()
+      }
+      return problemMessageText(message)
+    }
+  })
 }
 
 function openReview(candidate: CandidateSummary) {
@@ -192,12 +358,8 @@ function openReview(candidate: CandidateSummary) {
   void router.push({
     name: 'candidate-review',
     params: { id: props.id, roundId: selectedRoundId.value, candidateId: candidate.id },
-    query: candidateFilterQuery({
-      status: statusFilter.value,
-      outcome: outcomeFilter.value,
-      query: searchQuery.value,
-      receivedSort: receivedSort.value,
-    }),
+    // The review queue mirrors the visible list, page and screened toggle included.
+    query: candidateFilterQuery(candidatesFlow.filters.value),
   })
 }
 </script>
@@ -258,13 +420,22 @@ function openReview(candidate: CandidateSummary) {
               Manage rounds
             </UButton>
             <UButton
+              v-if="formLayoutViewState === 'ready' && !isClosed"
+              color="neutral"
+              variant="ghost"
+              icon="i-lucide-table-properties"
+              @click="openLayoutEdit()"
+            >
+              Form layout
+            </UButton>
+            <UButton
               v-if="canImport"
               color="neutral"
               variant="ghost"
               icon="i-lucide-upload"
-              @click="openImport"
+              @click="requestImport()"
             >
-              Import .eml
+              Import candidates
             </UButton>
             <UButton
               color="neutral"
@@ -320,11 +491,31 @@ function openReview(candidate: CandidateSummary) {
         @close="requestCloseRound"
       />
 
+      <FormLayoutSummary
+        :state="formLayoutViewState"
+        :layout="formLayoutMapping"
+        :load-error="formLayoutLoadError"
+        :can-edit="!isClosed"
+        @edit="openLayoutEdit()"
+        @retry="loadFormLayout"
+      />
+
+      <ScreeningSection
+        :state="screeningFlow.viewState.value"
+        :rule-count="screeningFlow.ruleCount.value"
+        :load-error="screeningFlow.loadError.value"
+        :has-header-snapshot="(formLayoutMapping?.headerSnapshot.length ?? 0) > 0"
+        :screened-out-count="candidatesResponse?.counts.screenedOut ?? null"
+        :round-name="selectedRound ? roundDisplayName(selectedRound) : null"
+        @edit="screeningFlow.openEditor"
+        @retry="screeningFlow.load"
+      />
+
       <HiringPlanSummary variant="context" :hiring="vacancy.hiring" />
 
       <section
         class="overflow-hidden rounded-xl border border-default bg-default shadow-sm"
-        :class="listState.kind === 'ready' ? 'p-0' : 'p-3'"
+        :class="candidateSectionFlush ? 'p-0' : 'p-3'"
         aria-label="Candidates"
       >
         <div v-if="canPromote" class="flex justify-end border-b border-default px-5 py-3">
@@ -378,40 +569,47 @@ function openReview(candidate: CandidateSummary) {
           :state="listState"
           :can-open-round="canOpenRound"
           @open-round="openCreateRound"
-          @import="openImport"
+          @import="requestImport()"
           @clear-filters="clearFilters"
         />
 
-        <template v-else>
+        <template v-else-if="candidatesResponse">
           <div class="border-b border-default px-5 py-3">
             <CandidateToolbar
               v-model:status="statusFilter"
               v-model:outcome="outcomeFilter"
-              v-model:query="searchQuery"
-              :counts="statusCounts"
-              :outcome-counts="outcomeCounts"
-              :total="(candidates ?? []).length"
+              v-model:query="searchDraft"
+              v-model:screened="screenedAll"
+              :counts="candidatesResponse.counts"
+              :has-form-layout="formLayoutViewState === 'ready'"
             />
           </div>
-          <CandidateListFallback
-            v-if="filteredCandidates.length === 0"
-            :state="listState"
-            :can-open-round="canOpenRound"
-            @open-round="openCreateRound"
-            @import="openImport"
-            @clear-filters="clearFilters"
-          />
           <CandidateList
-            v-else
+            v-if="listState.kind === 'ready'"
             :vacancy-id="id"
-            :candidates="filteredCandidates"
+            :candidates="candidatesResponse.items"
             :requirements="vacancyRequirements"
             :received-sort="receivedSort"
+            :page="page"
+            :page-size="candidatesResponse.pageSize"
+            :total="candidatesResponse.filteredTotal"
+            :pending="candidatesPending"
             :readonly="candidatesReadonly"
             @remove="requestDeleteCandidate"
             @review="openReview"
             @send="openPrepared"
             @toggle-received-sort="toggleReceivedSort"
+            @update:page="page = $event"
+          />
+          <CandidateListFallback
+            v-else
+            :state="listState"
+            :can-open-round="canOpenRound"
+            @open-round="openCreateRound"
+            @import="requestImport()"
+            @clear-filters="clearFilters"
+            @show-screened="screenedAll = true"
+            @back-to-first-page="backToFirstPage"
           />
         </template>
       </section>
@@ -428,11 +626,41 @@ function openReview(candidate: CandidateSummary) {
       </section>
     </template>
 
-    <ImportCandidatesDialog
-      v-model:open="importOpen"
-      :busy="importing"
-      :error="importError"
-      @files="onFiles"
+    <ImportDialog
+      v-model:open="importDialogOpen"
+      :busy="importBusy"
+      :alert="importAlert"
+      :summary="formImport.summaryLine.value"
+      @eml-files="importEmlFiles"
+      @csv-file="importCsvFile"
+    />
+    <GuidedSetupDialog
+      v-model:open="guidedSetupOpen"
+      :headers="formImport.guidedSetup.value?.headers ?? []"
+      :initial-columns="formLayoutMapping?.columns ?? null"
+      :initial-headers="formLayoutMapping?.headerSnapshot ?? null"
+      :file-name="formImport.guidedSetup.value?.file.name ?? null"
+      :busy="formImport.guidedSetup.value?.submitting ?? false"
+      :alert="formImport.alert.value"
+      @save="formImport.submitLayout"
+      @cancel="formImport.cancel"
+    />
+    <FormLayoutEditDialog
+      v-model:open="layoutEditing"
+      :headers="formLayoutMapping?.headerSnapshot ?? []"
+      :initial-columns="formLayoutMapping?.columns ?? null"
+      :busy="formLayoutSaving"
+      :alert="formLayoutSaveError"
+      @save="saveLayoutEdit"
+    />
+    <DriftDialog
+      v-model:open="headerDriftOpen"
+      :changes="formImport.headerDrift.value?.changes ?? []"
+      :busy="formImport.headerDrift.value?.submitting ?? false"
+      :alert="formImport.alert.value"
+      @confirm="formImport.confirmDrift"
+      @remap="formImport.remap"
+      @cancel="formImport.cancel"
     />
     <CandidateDeleteDialog
       v-model:open="deleteOpen"
@@ -440,6 +668,20 @@ function openReview(candidate: CandidateSummary) {
       :deleting="removing"
       :error="deleteError"
       @confirm="confirmDeleteCandidate"
+    />
+    <ScreeningRulesDialog
+      v-model:open="screeningFlow.open.value"
+      :header-snapshot="formLayoutMapping?.headerSnapshot ?? []"
+      :column-labels="formLayoutMapping?.columns.map((column) => ({ ordinal: column.ordinal, label: column.label })) ?? []"
+      :initial-rules="screeningFlow.ruleSet.value?.rules ?? []"
+      :preview="screeningFlow.preview.value"
+      :preview-failed="screeningFlow.previewFailed.value"
+      :has-active-round="activeRound !== null"
+      :busy="screeningFlow.saving.value"
+      :alert="screeningFlow.saveError.value"
+      :readonly="isClosed"
+      @save="screeningFlow.save"
+      @change="screeningFlow.onDraftChange"
     />
     <CreateRoundDialog
       v-model:open="createRoundOpen"
@@ -493,22 +735,23 @@ function openReview(candidate: CandidateSummary) {
     />
     <EmailTemplatesDialog
       v-if="vacancy"
+      ref="emailTemplatesDialog"
       v-model:open="emailTemplatesOpen"
       :vacancy-id="id"
       :vacancy-title="vacancy.title"
       :opened-on="vacancy.openedOn"
       :status="vacancy.status"
-      :candidates="candidates ?? []"
+      :candidates="messagingSummaries ?? []"
       :templates="emailTemplates.templates.value"
       :load-error="emailTemplates.loadError.value"
       :view-state="emailTemplates.viewState.value"
       :saving="emailTemplates.saving.value"
       :deleting="emailTemplates.deleting.value"
-      :sources="templateSources.sources.value"
-      :save="emailTemplates.save"
-      :remove="emailTemplates.remove"
+      :sources="emailTemplates.sources.value"
       @reload="emailTemplates.load"
-      @load-sources="templateSources.loadSources"
+      @load-sources="emailTemplates.loadSources"
+      @save="onEmailTemplateSave"
+      @remove="onEmailTemplateRemove"
     />
   </div>
 </template>

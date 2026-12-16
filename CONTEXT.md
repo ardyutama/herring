@@ -1,6 +1,6 @@
 # CV Sorting
 
-This context organizes emailed job applications around a vacancy so HR can review candidates and contact them.
+This context organizes emailed and Google Forms CSV job applications around a vacancy so HR can review candidates and contact them.
 
 ## Language
 
@@ -69,16 +69,64 @@ Moving a new, flagged, or shortlisted-without-outcome candidate from a closed ro
 _Avoid_: Copy candidate, re-import
 
 **Prior Application Notice**:
-A display-only indicator that a candidate's source sender email also appears in another round of the same vacancy; it is person-intuition, not person-proof, and never blocks import or affects review status.
+A display-only indicator that a candidate's identifying email (Source Sender, or the Form Response's Contact Email) appears on more than one candidate of the same vacancy — any round, including the current one; it is person-intuition, not person-proof, and never blocks import or affects review status.
 _Avoid_: Duplicate block, global person history
 
+**Prior Application**:
+Another candidate of the same vacancy — any round, including the current one — whose identifying email matches; the evidence behind a Prior Application Notice.
+_Avoid_: Duplicate, repeat applicant
+
 **Candidate**:
-One person's submission to one intake round, created from one source email; the same person submitted to another round or vacancy is a different candidate.
+One person's submission to one intake round, created from one intake source; the same person submitted to another round or vacancy is a different candidate.
 _Avoid_: Talent, shared person, global candidate
+
+**Intake Source**:
+The channel one candidate was imported from: a Source Email (.eml upload) or a Form Response (Google Forms CSV upload). One intake round may mix both; the review workspace renders whichever evidence exists.
+_Avoid_: Application channel, import type
 
 **Source Email**:
 The immutable exported email from which exactly one candidate is imported and whose original content is retained.
 _Avoid_: Candidate email, live mailbox message
+
+**Form Response**:
+One row of a Google Forms CSV export from which exactly one candidate is imported; the raw row's cells are stored verbatim and never edited. Identity is the normalized response email, falling back to digits-only phone, falling back to no key (always a new candidate). Each response carries a form Timestamp column used to resolve duplicates: within one vacancy, the same email key keeps only the latest response as its Form Response, with earlier ones retained as hidden prior submissions.
+_Avoid_: Spreadsheet row, form entry
+
+**Form Layout**:
+A vacancy's mapping of its Google Form's CSV columns onto the review workspace. Columns are identified by **ordinal position** (never header text), with a read-only header snapshot kept for display and Header Drift detection. Four special roles — Name, Contact Email, Contact Phone, CV Link — each bind to at most one column and pre-fill the editable Candidate Details at import; roles are always **bound manually by HR, never auto-detected**, and Name and Contact Email must be bound for a valid layout. Every other Picked Column is a Form Answer, shown display-only in column order. A vacancy picks at most 8 columns in total, roles included. The form Timestamp is never a picked column: it is system data read from ordinal 0 by Google Forms convention and stored on the Form Response. A vacancy **cannot import form responses until it has a valid layout**: the first upload routes into the guided layout panel and the import completes there; layout edits re-project over stored raw rows, pre-filling Candidate Details except where HR already typed values; re-projection never crosses a settled round, so closed-round candidates keep their details untouched.
+_Avoid_: Column config, field mapping, table layout
+
+**Header Drift**:
+The detected mismatch when a newly uploaded CSV's header at a mapped ordinal differs from the Form Layout's snapshot. Import pauses behind a drift dialog listing every changed ordinal (old header → new header); HR either confirms the mapping still holds or re-maps before the import proceeds. Confirming adopts the uploaded file's header text as the new snapshot baseline (the mapping has been re-verified) and Column Labels carry over; without it the snapshot stays and every later upload pauses again. Already-imported candidates keep their stored Form Responses untouched.
+_Avoid_: Schema change, column mismatch
+
+**Column Label**:
+HR's display-only short name for a form column picked in the Form Layout, bound to the column's ordinal position. The original header snapshot is always retained verbatim and shown beside the label; the label never identifies a column (ordinals do), never affects Header Drift detection, is never written by import, and is discarded if the column is un-picked. A drift confirmation re-verifies the label; labels are layout configuration, not review data, so they never Settle.
+_Avoid_: Renamed column, column alias, mapped name
+
+**Picked Column**:
+A form column chosen in the Form Layout — either bound to one of the four roles or kept as a Form Answer. A vacancy picks at most 8 columns in total, roles included; the form Timestamp is never picked. Un-picking a column discards its Column Label.
+_Avoid_: Mapped column, selected field
+
+**Form Answer**:
+A Picked Column bound to no role, rendered display-only on the review page in column order; it never pre-fills Candidate Details and never identifies a candidate.
+_Avoid_: Display field, extra column
+
+**Screening Rule**:
+A vacancy-owned condition over one form column (`equals`, `not-equals`, `is-empty`, `not-empty`, `contains` — text only, no type parsing), AND-combined with the vacancy's other rules, evaluated against stored raw Form Responses. Rules never screen Source Email candidates (they have no form columns). Editable while the vacancy is open; editing rules recomputes active-round candidates so reclassification stays reversible while settled rounds stay untouched.
+_Avoid_: Knockout filter, auto-reject, validation rule
+
+**Screened Out**:
+The computed import disposition of a Form Response candidate failing at least one Screening Rule. Screened-out candidates are imported and stored, excluded from the default candidate list (with a count badge and a toggle to reveal them), never deletable, and reclassifiable only by changing rules. Screening status settles at round closure like all review data.
+_Avoid_: Filtered, deleted, auto-rejected
+
+**Screening Verdict**:
+A candidate's stored screening outcome: whether it is Screened Out plus the fired rules' display descriptors. Maintained on active-round writes (import, resubmission, layout edits, drift confirmation, rule edits, and promotion) and settled unchanged at Round Closure so closed-round reads render it verbatim forever even after rules or labels change. Promoting a candidate into an active round recomputes its verdict against the active round's current rules and layout.
+_Avoid_: Screening result, cached verdict
+
+**Resubmitted**:
+The display indicator on a candidate whose stored Form Response was replaced by a newer row for the same identity key on a later upload. It surfaces on the review page header and as a badge on the candidate list; review status, notes, requirement reviews, and typed details are never altered by a re-upload.
+_Avoid_: Updated, overwritten
 
 **Source Sender**:
 The sender recorded by the source email, who may differ from the candidate.
@@ -117,7 +165,7 @@ A candidate HR has decided not to advance and may contact using the rejected tem
 _Avoid_: Deleted candidate
 
 **Candidate Details**:
-The editable candidate name and contact email for this submission. In V1 these fields start empty and are entered manually from the source email or other review evidence; PDF extraction is deferred to V3.
+The editable candidate name, contact email, and contact phone for this submission. For form-sourced candidates the Form Layout's special roles pre-fill them at import (HR can always correct them — a form field is a convenience, not truth); for email-sourced candidates they start empty and are entered manually from review evidence.
 _Avoid_: Source sender, master person profile
 
 **Manual Requirement Review**:
@@ -133,7 +181,7 @@ The review workspace state while a text field has focus; decision shortcuts stay
 _Avoid_: Input mode, composer mode
 
 **Vacancy Progress**:
-The number of shortlisted and rejected candidates compared with all candidates in a vacancy.
+The number of shortlisted and rejected candidates compared with all candidates in a vacancy except the Screened Out; screened-out candidates are outside HR's decision funnel and never count toward progress.
 _Avoid_: Flagged count, match score
 
 **Email Template**:
@@ -187,3 +235,7 @@ _Avoid_: Talent pool, waitlist
 **Shortage**:
 A vacancy's needed hires minus its active hires; the number of slots still to fill, which increases again when a runaway is recorded.
 _Avoid_: Gap, match score, vacancy progress
+
+**Enum Parsing**:
+How text arriving at the API boundary becomes a domain enum value: case-insensitive matching against defined member names only, so undefined input (including bare numbers like "99") is always rejected. One shared parsing operation serves every command and query; the wording of the rejection stays with each flow's own validation.
+_Avoid_: Ad-hoc parse switches, per-handler parsing

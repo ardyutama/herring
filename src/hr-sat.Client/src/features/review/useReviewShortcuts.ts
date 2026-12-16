@@ -1,5 +1,6 @@
 import type { CandidateHireOutcome, CandidateReviewStatus } from '@/features/candidates/api'
 import { computed, type Ref } from 'vue'
+import type { NotePhrase } from './notePhrases'
 
 export const requirementShortcutKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const
 
@@ -7,6 +8,7 @@ export interface NotesFocusHandle {
   focus: () => void
   blur: () => void
   isFocused: () => boolean
+  insertPhrase: (phrase: NotePhrase) => void
 }
 
 export interface SourceEmailHandle {
@@ -20,6 +22,9 @@ interface UseReviewShortcutsOptions {
   canPrev: Readonly<Ref<boolean>>
   canNext: Readonly<Ref<boolean>>
   busy: Readonly<Ref<boolean>>
+  reviewReadOnly: Readonly<Ref<boolean>>
+  /** A form candidate's stored CV link exists; C and the header button share it. */
+  canOpenCv: Readonly<Ref<boolean>>
   notesEditor: Readonly<Ref<NotesFocusHandle | null>>
   sourceEmailPanel: Readonly<Ref<SourceEmailHandle | null>>
   shortcutsHelpOpen: Ref<boolean>
@@ -30,10 +35,13 @@ interface UseReviewShortcutsOptions {
   onPrev: () => void | Promise<void>
   onNext: () => void | Promise<void>
   onEditDetails: () => void
+  onOpenCv: () => void
   onDecide: (status: Exclude<CandidateReviewStatus, 'new'>) => void | Promise<void>
   onSetOutcome: (outcome: CandidateHireOutcome) => void | Promise<void>
   onToggleRequirement: (index: number) => void | Promise<void>
   saveNotes: () => Promise<boolean>
+  /** Inserts the phrase chip with the given 1-based number into the Notes draft. */
+  onNotePhrase: (index: number) => void
 }
 
 type ShortcutDefinition =
@@ -74,7 +82,7 @@ export function useReviewShortcuts(options: UseReviewShortcutsOptions) {
   }
 
   async function toggleNotes() {
-    if (shortcutsHelpOpen.value) {
+    if (shortcutsHelpOpen.value || options.reviewReadOnly.value) {
       return
     }
 
@@ -120,7 +128,7 @@ export function useReviewShortcuts(options: UseReviewShortcutsOptions) {
         }
       },
       E: (event) => {
-        if (isArmed(event)) {
+        if (isArmed(event) && !options.reviewReadOnly.value) {
           options.onEditDetails()
         }
       },
@@ -129,18 +137,25 @@ export function useReviewShortcuts(options: UseReviewShortcutsOptions) {
           sourceEmailPanel.value?.toggle()
         }
       },
+      // The form variant's CV link opens in a new tab; inert on the email
+      // variant and on an empty link cell, mirroring the header button.
+      C: (event) => {
+        if (isArmed(event) && options.canOpenCv.value && !busy.value) {
+          options.onOpenCv()
+        }
+      },
       S: (event) => {
-        if (isArmed(event) && !busy.value) {
+        if (isArmed(event) && !busy.value && !options.reviewReadOnly.value) {
           void options.onDecide('shortlisted')
         }
       },
       F: (event) => {
-        if (isArmed(event) && !busy.value) {
+        if (isArmed(event) && !busy.value && !options.reviewReadOnly.value) {
           void options.onDecide('flagged')
         }
       },
       R: (event) => {
-        if (isArmed(event) && !busy.value) {
+        if (isArmed(event) && !busy.value && !options.reviewReadOnly.value) {
           void options.onDecide('rejected')
         }
       },
@@ -190,9 +205,31 @@ export function useReviewShortcuts(options: UseReviewShortcutsOptions) {
 
     requirementShortcutKeys.slice(0, requirementCount.value).forEach((shortcut, index) => {
       definitions[shortcut] = (event) => {
-        if (isArmed(event) && !busy.value) {
+        if (isArmed(event) && !busy.value && !options.reviewReadOnly.value) {
           void options.onToggleRequirement(index)
         }
+      }
+    })
+
+    // Phrase chips: Alt+<chip number> while Notes is focused. `usingInput`
+    // keeps the combo alive inside the textarea; the focus gate keeps
+    // triage-mode Alt+digits inert.
+    requirementShortcutKeys.forEach((digit) => {
+      definitions[`alt_${digit}`] = {
+        usingInput: true,
+        handler: () => {
+          if (
+            shortcutsHelpOpen.value ||
+            options.outcomeDialogOpen.value ||
+            options.reviewReadOnly.value
+          ) {
+            return
+          }
+          if (!isNotesFocused()) {
+            return
+          }
+          options.onNotePhrase(Number(digit))
+        },
       }
     })
 

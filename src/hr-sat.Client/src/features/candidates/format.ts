@@ -31,6 +31,36 @@ export function formatReceivedAt(iso: string | null): string {
   return Number.isNaN(date.getTime()) ? iso : receivedFormatter.format(date)
 }
 
+function hasWhitespaceOrControl(value: string): boolean {
+  for (let index = 0; index < value.length; index++) {
+    const code = value.charCodeAt(index)
+    if (code <= 0x20 || code === 0x7f || /\s/.test(value[index]!)) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Validates a CV link as an absolute http(s) URL without embedded whitespace or
+ * control characters, returning the trimmed URL or null. Mirrors the domain's
+ * Candidate.NormalizeCvLink so non-URL text and unsafe schemes never become links.
+ */
+export function normalizeCvLink(value: string | null | undefined): string | null {
+  const trimmed = value?.trim()
+  if (!trimmed || !/^https?:\/\//i.test(trimmed) || hasWhitespaceOrControl(trimmed)) {
+    return null
+  }
+  try {
+    const url = new URL(trimmed)
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname.length > 0
+      ? trimmed
+      : null
+  } catch {
+    return null
+  }
+}
+
 type ContactEligibilitySource = {
   reviewStatus: 'new' | 'flagged' | 'shortlisted' | 'rejected'
   hireOutcome: 'none' | 'hired' | 'runaway' | 'declined'

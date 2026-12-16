@@ -71,9 +71,27 @@ namespace hr_sat.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("contact_email");
 
+                    b.Property<string>("ContactEmailProvenance")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("none")
+                        .HasColumnName("contact_email_provenance");
+
                     b.Property<string>("ContactPhone")
                         .HasColumnType("text")
                         .HasColumnName("contact_phone");
+
+                    b.Property<string>("ContactPhoneProvenance")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("none")
+                        .HasColumnName("contact_phone_provenance");
+
+                    b.Property<string>("CvLink")
+                        .HasColumnType("text")
+                        .HasColumnName("cv_link");
 
                     b.Property<string>("ExtractionStatus")
                         .IsRequired()
@@ -85,6 +103,13 @@ namespace hr_sat.Infrastructure.Migrations
                     b.Property<string>("FullName")
                         .HasColumnType("text")
                         .HasColumnName("full_name");
+
+                    b.Property<string>("FullNameProvenance")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("none")
+                        .HasColumnName("full_name_provenance");
 
                     b.Property<string>("HireOutcome")
                         .IsRequired()
@@ -103,6 +128,19 @@ namespace hr_sat.Infrastructure.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("intake_round_id");
 
+                    b.Property<string>("IntakeSource")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("email")
+                        .HasColumnName("intake_source");
+
+                    b.Property<bool>("IsResubmitted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_resubmitted");
+
                     b.Property<string>("Notes")
                         .HasColumnType("text")
                         .HasColumnName("notes");
@@ -115,6 +153,10 @@ namespace hr_sat.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("promoted_from_round_number");
 
+                    b.Property<DateTimeOffset?>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
                     b.Property<string>("ReviewStatus")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -122,12 +164,21 @@ namespace hr_sat.Infrastructure.Migrations
                         .HasDefaultValue("new")
                         .HasColumnName("review_status");
 
+                    b.Property<bool>("ScreenedOut")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("screened_out");
+
+                    b.Property<string>("ScreeningVerdict")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("screening_verdict");
+
                     b.Property<string>("SourceBodyText")
                         .HasColumnType("text")
                         .HasColumnName("source_body_text");
 
                     b.Property<string>("SourceOriginalFilename")
-                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("source_original_filename");
 
@@ -144,16 +195,14 @@ namespace hr_sat.Infrastructure.Migrations
                         .HasColumnName("source_sent_at");
 
                     b.Property<byte[]>("SourceSha256")
-                        .IsRequired()
                         .HasColumnType("bytea")
                         .HasColumnName("source_sha256");
 
-                    b.Property<long>("SourceSizeBytes")
+                    b.Property<long?>("SourceSizeBytes")
                         .HasColumnType("bigint")
                         .HasColumnName("source_size_bytes");
 
                     b.Property<string>("SourceStorageKey")
-                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("source_storage_key");
 
@@ -165,7 +214,8 @@ namespace hr_sat.Infrastructure.Migrations
 
                     b.HasIndex("SourceStorageKey")
                         .IsUnique()
-                        .HasDatabaseName("candidate_source_storage_key_key");
+                        .HasDatabaseName("candidate_source_storage_key_key")
+                        .HasFilter("source_storage_key IS NOT NULL");
 
                     b.HasIndex("IntakeRoundId", "SourceSha256")
                         .IsUnique()
@@ -178,27 +228,35 @@ namespace hr_sat.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("candidate_contact_email_check", "contact_email IS NULL OR char_length(btrim(contact_email)) BETWEEN 1 AND 320");
 
+                            t.HasCheckConstraint("candidate_contact_email_provenance_check", "contact_email_provenance IN ('none', 'formprefilled', 'typed')");
+
                             t.HasCheckConstraint("candidate_contact_phone_check", "contact_phone IS NULL OR char_length(btrim(contact_phone)) BETWEEN 1 AND 100");
+
+                            t.HasCheckConstraint("candidate_contact_phone_provenance_check", "contact_phone_provenance IN ('none', 'formprefilled', 'typed')");
 
                             t.HasCheckConstraint("candidate_extraction_status_check", "extraction_status IN ('pending', 'succeeded', 'failed')");
 
                             t.HasCheckConstraint("candidate_full_name_check", "full_name IS NULL OR char_length(btrim(full_name)) BETWEEN 1 AND 300");
 
+                            t.HasCheckConstraint("candidate_full_name_provenance_check", "full_name_provenance IN ('none', 'formprefilled', 'typed')");
+
                             t.HasCheckConstraint("candidate_hire_outcome_check", "hire_outcome IN ('none', 'hired', 'runaway', 'declined')");
+
+                            t.HasCheckConstraint("candidate_intake_source_check", "intake_source IN ('email', 'form')");
 
                             t.HasCheckConstraint("candidate_review_status_check", "review_status IN ('new', 'flagged', 'shortlisted', 'rejected')");
 
-                            t.HasCheckConstraint("candidate_source_original_filename_check", "btrim(source_original_filename) <> ''");
+                            t.HasCheckConstraint("candidate_source_original_filename_check", "intake_source = 'form' OR (source_original_filename IS NOT NULL AND btrim(source_original_filename) <> '')");
 
                             t.HasCheckConstraint("candidate_source_sender_email_check", "source_sender_email IS NULL OR char_length(btrim(source_sender_email)) BETWEEN 1 AND 320");
 
                             t.HasCheckConstraint("candidate_source_sender_name_check", "source_sender_name IS NULL OR char_length(btrim(source_sender_name)) BETWEEN 1 AND 300");
 
-                            t.HasCheckConstraint("candidate_source_sha256_check", "octet_length(source_sha256) = 32");
+                            t.HasCheckConstraint("candidate_source_sha256_check", "intake_source = 'form' OR (source_sha256 IS NOT NULL AND octet_length(source_sha256) = 32)");
 
-                            t.HasCheckConstraint("candidate_source_size_bytes_check", "source_size_bytes > 0");
+                            t.HasCheckConstraint("candidate_source_size_bytes_check", "intake_source = 'form' OR (source_size_bytes IS NOT NULL AND source_size_bytes > 0)");
 
-                            t.HasCheckConstraint("candidate_source_storage_key_check", "btrim(source_storage_key) <> ''");
+                            t.HasCheckConstraint("candidate_source_storage_key_check", "intake_source = 'form' OR (source_storage_key IS NOT NULL AND btrim(source_storage_key) <> '')");
                         });
                 });
 
@@ -310,6 +368,68 @@ namespace hr_sat.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("hr_sat.Domain.Candidates.FormResponses.CandidateFormResponse", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("CandidateId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("candidate_id");
+
+                    b.Property<string>("Cells")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("cells");
+
+                    b.Property<DateTimeOffset?>("FormTimestampParsed")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("form_timestamp_parsed");
+
+                    b.Property<string>("FormTimestampRaw")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("form_timestamp_raw");
+
+                    b.Property<string>("IdentityKey")
+                        .HasColumnType("text")
+                        .HasColumnName("identity_key");
+
+                    b.Property<DateTimeOffset>("ImportedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("imported_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("IsCurrent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_current");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CandidateId")
+                        .IsUnique()
+                        .HasDatabaseName("candidate_form_response_current_key")
+                        .HasFilter("is_current");
+
+                    b.HasIndex("IdentityKey")
+                        .HasDatabaseName("candidate_form_response_identity_idx")
+                        .HasFilter("identity_key IS NOT NULL");
+
+                    b.ToTable("candidate_form_response", null, t =>
+                        {
+                            t.HasCheckConstraint("candidate_form_response_candidate_id_check", "candidate_id > 0");
+
+                            t.HasCheckConstraint("candidate_form_response_cells_check", "jsonb_array_length(cells) > 0");
+                        });
+                });
+
             modelBuilder.Entity("hr_sat.Domain.EmailTemplates.EmailTemplate", b =>
                 {
                     b.Property<long>("Id")
@@ -395,6 +515,73 @@ namespace hr_sat.Infrastructure.Migrations
                             t.HasCheckConstraint("intake_round_name_check", "name IS NULL OR char_length(btrim(name)) BETWEEN 1 AND 200");
 
                             t.HasCheckConstraint("intake_round_number_check", "round_number >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("hr_sat.Domain.Vacancies.FormLayouts.FormLayout", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Columns")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("columns");
+
+                    b.Property<string>("HeaderSnapshot")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("header_snapshot");
+
+                    b.Property<long>("VacancyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("vacancy_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VacancyId")
+                        .IsUnique()
+                        .HasDatabaseName("form_layout_vacancy_key");
+
+                    b.ToTable("form_layout", null, t =>
+                        {
+                            t.HasCheckConstraint("form_layout_header_snapshot_check", "jsonb_array_length(header_snapshot) > 0");
+
+                            t.HasCheckConstraint("form_layout_vacancy_id_check", "vacancy_id > 0");
+                        });
+                });
+
+            modelBuilder.Entity("hr_sat.Domain.Vacancies.ScreeningRuleSet", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Rules")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("rules");
+
+                    b.Property<long>("VacancyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("vacancy_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VacancyId")
+                        .IsUnique()
+                        .HasDatabaseName("screening_rule_set_vacancy_key");
+
+                    b.ToTable("screening_rule_set", null, t =>
+                        {
+                            t.HasCheckConstraint("screening_rule_set_vacancy_id_check", "vacancy_id > 0");
                         });
                 });
 
@@ -531,6 +718,15 @@ namespace hr_sat.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("hr_sat.Domain.Candidates.FormResponses.CandidateFormResponse", b =>
+                {
+                    b.HasOne("hr_sat.Domain.Candidates.Candidate", null)
+                        .WithMany("FormResponses")
+                        .HasForeignKey("CandidateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("hr_sat.Domain.EmailTemplates.EmailTemplate", b =>
                 {
                     b.HasOne("hr_sat.Domain.Vacancies.Vacancy", null)
@@ -549,6 +745,24 @@ namespace hr_sat.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("hr_sat.Domain.Vacancies.FormLayouts.FormLayout", b =>
+                {
+                    b.HasOne("hr_sat.Domain.Vacancies.Vacancy", null)
+                        .WithOne("FormLayout")
+                        .HasForeignKey("hr_sat.Domain.Vacancies.FormLayouts.FormLayout", "VacancyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("hr_sat.Domain.Vacancies.ScreeningRuleSet", b =>
+                {
+                    b.HasOne("hr_sat.Domain.Vacancies.Vacancy", null)
+                        .WithOne("ScreeningRuleSet")
+                        .HasForeignKey("hr_sat.Domain.Vacancies.ScreeningRuleSet", "VacancyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("hr_sat.Domain.Vacancies.VacancyRequirement", b =>
                 {
                     b.HasOne("hr_sat.Domain.Vacancies.Vacancy", null)
@@ -562,6 +776,8 @@ namespace hr_sat.Infrastructure.Migrations
                 {
                     b.Navigation("CvDocuments");
 
+                    b.Navigation("FormResponses");
+
                     b.Navigation("RequirementReviews");
                 });
 
@@ -574,9 +790,13 @@ namespace hr_sat.Infrastructure.Migrations
                 {
                     b.Navigation("EmailTemplates");
 
+                    b.Navigation("FormLayout");
+
                     b.Navigation("Requirements");
 
                     b.Navigation("Rounds");
+
+                    b.Navigation("ScreeningRuleSet");
                 });
 #pragma warning restore 612, 618
         }

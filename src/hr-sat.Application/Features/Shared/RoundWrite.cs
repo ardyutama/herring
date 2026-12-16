@@ -8,7 +8,7 @@ namespace hr_sat.Application.Features.Shared;
 
 internal static class RoundWrite
 {
-    public static async Task<Result<T>> ExecuteCandidateAsync<T>(
+    public static Task<Result<T>> ExecuteCandidateAsync<T>(
         long vacancyId,
         long roundId,
         long candidateId,
@@ -16,7 +16,24 @@ internal static class RoundWrite
         Func<Vacancy, long, Result<T>> mutation,
         CancellationToken cancellationToken)
     {
-        return await ExecuteLockedAsync(
+        return ExecuteCandidateAsync(
+            vacancyId,
+            roundId,
+            candidateId,
+            dbContext,
+            (vacancy, candidateId) => Task.FromResult(mutation(vacancy, candidateId)),
+            cancellationToken);
+    }
+
+    public static async Task<Result<T>> ExecuteCandidateAsync<T>(
+        long vacancyId,
+        long roundId,
+        long candidateId,
+        IApplicationDbContext dbContext,
+        Func<Vacancy, long, Task<Result<T>>> mutation,
+        CancellationToken cancellationToken)
+    {
+        return await VacancyWrite.ExecuteLockedAsync(
             vacancyId,
             dbContext,
             async vacancy =>
@@ -33,7 +50,7 @@ internal static class RoundWrite
                     .Where(review => review.CandidateId == candidateId)
                     .LoadAsync(cancellationToken);
 
-                return mutation(vacancy, candidateId);
+                return await mutation(vacancy, candidateId);
             },
             cancellationToken);
     }
@@ -46,7 +63,7 @@ internal static class RoundWrite
         Func<Vacancy, IntakeRound, Task<Result<T>>> mutation,
         CancellationToken cancellationToken)
     {
-        return await ExecuteLockedAsync(
+        return await VacancyWrite.ExecuteLockedAsync(
             vacancyId,
             dbContext,
             async vacancy =>
@@ -67,28 +84,4 @@ internal static class RoundWrite
             cancellationToken);
     }
 
-    private static async Task<Result<T>> ExecuteLockedAsync<T>(
-        long vacancyId,
-        IApplicationDbContext dbContext,
-        Func<Vacancy, Task<Result<T>>> mutation,
-        CancellationToken cancellationToken)
-    {
-        await using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
-        var vacancy = await dbContext.LockVacancyAsync(vacancyId, cancellationToken);
-        if (vacancy is null)
-        {
-            return Result<T>.Failure(VacancyErrors.NotFound(vacancyId));
-        }
-
-        var mutationResult = await mutation(vacancy);
-        if (mutationResult.IsFailure)
-        {
-            return Result<T>.Failure(mutationResult.Error);
-        }
-
-        await dbContext.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-
-        return mutationResult;
-    }
 }

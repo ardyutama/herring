@@ -1,5 +1,6 @@
 using hr_sat.Application.Abstractions.Data;
 using hr_sat.Application.Abstractions.Messaging;
+using hr_sat.Application.Features.Candidates.Shared;
 using hr_sat.Domain;
 using hr_sat.Domain.Candidates;
 using hr_sat.Domain.IntakeRounds;
@@ -7,10 +8,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace hr_sat.Application.Features.Candidates.List;
 
-internal sealed class ListCandidatesQueryHandler(IApplicationDbContext dbContext)
-    : IQueryHandler<ListCandidatesQuery, IReadOnlyList<CandidateSummaryResponse>>
+internal sealed class ListCandidatesQueryHandler(
+    IApplicationDbContext dbContext,
+    ICandidateListReader candidateListReader)
+    : IQueryHandler<ListCandidatesQuery, CandidateListResponse>
 {
-    public async Task<Result<IReadOnlyList<CandidateSummaryResponse>>> Handle(
+    private const int PageSize = 100;
+
+    public async Task<Result<CandidateListResponse>> Handle(
         ListCandidatesQuery query,
         CancellationToken cancellationToken)
     {
@@ -19,40 +24,57 @@ internal sealed class ListCandidatesQueryHandler(IApplicationDbContext dbContext
             .AnyAsync(vacancy => vacancy.Id == query.VacancyId, cancellationToken);
         if (!vacancyExists)
         {
-            return Result<IReadOnlyList<CandidateSummaryResponse>>.Failure(
+            return Result<CandidateListResponse>.Failure(
                 CandidateErrors.NotFound(query.VacancyId));
         }
 
         var roundExists = await dbContext.IntakeRounds
             .AsNoTracking()
             .AnyAsync(
-                round => round.Id == query.RoundId && round.VacancyId == query.VacancyId,
+                item => item.Id == query.RoundId && item.VacancyId == query.VacancyId,
                 cancellationToken);
         if (!roundExists)
         {
-            return Result<IReadOnlyList<CandidateSummaryResponse>>.Failure(
+            return Result<CandidateListResponse>.Failure(
                 IntakeRoundErrors.NotFound(query.RoundId));
         }
 
-        var candidates = await dbContext.Candidates
-            .AsNoTracking()
-            .Where(candidate => candidate.IntakeRoundId == query.RoundId)
-            .OrderBy(candidate => candidate.ImportedAt)
-            .ThenBy(candidate => candidate.Id)
-            .Select(candidate => new CandidateSummaryResponse(
-                candidate.Id,
-                candidate.FullName,
-                candidate.ContactEmail,
-                candidate.Notes,
-                candidate.ReviewStatus.ToString().ToLowerInvariant(),
-                candidate.HireOutcome.ToString().ToLowerInvariant(),
-                candidate.SourceSenderName,
-                candidate.SourceSenderEmail,
-                candidate.SourceSubject,
-                candidate.SourceSentAt,
-                candidate.CvDocuments.Count))
-            .ToListAsync(cancellationToken);
+        var page = Math.Max(1, query.Page);
+        var includeScreenedOut = string.Equals(
+            query.Screened,
+            "all",
+            StringComparison.OrdinalIgnoreCase);
+        var readResult = await candidateListReader.ReadAsync(
+            new CandidateListReadRequest(
+                query.RoundId,
+                query.Status,
+                query.Outcome,
+                query.Query,
+                query.Sort,
+                includeScreenedOut,
+                page,
+                PageSize),
+            cancellationToken);
+        var items = readResult.Rows.Select(CandidateListRowMapper.Map).ToArray();
 
-        return candidates;
+        return new CandidateListResponse(
+            items,
+            page,
+            PageSize,
+            readResult.Total,
+            readResult.FilteredTotal,
+            new CandidateListCountsResponse(
+                new CandidateStatusCountsResponse(
+                    readResult.Counts.New,
+                    readResult.Counts.Flagged,
+                    readResult.Counts.Shortlisted,
+                    readResult.Counts.Rejected),
+                new CandidateOutcomeCountsResponse(
+                    readResult.Counts.Any,
+                    readResult.Counts.Undecided,
+                    readResult.Counts.Hired,
+                    readResult.Counts.Runaway,
+                    readResult.Counts.Declined),
+                readResult.Counts.ScreenedOut));
     }
 }

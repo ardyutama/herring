@@ -1,7 +1,9 @@
 using hr_sat.Domain;
 using hr_sat.Domain.Candidates;
+using hr_sat.Domain.Candidates.FormResponses;
 using hr_sat.Domain.EmailTemplates;
 using hr_sat.Domain.IntakeRounds;
+using hr_sat.Domain.Vacancies.FormLayouts;
 
 namespace hr_sat.Domain.Vacancies;
 
@@ -10,6 +12,8 @@ public sealed class Vacancy : Entity
     private readonly List<VacancyRequirement> _requirements = [];
     private readonly List<IntakeRound> _rounds = [];
     private readonly List<EmailTemplate> _emailTemplates = [];
+    private FormLayout? _formLayout;
+    private ScreeningRuleSet? _screeningRuleSet;
 
     private Vacancy()
     {
@@ -32,6 +36,8 @@ public sealed class Vacancy : Entity
     public IReadOnlyList<VacancyRequirement> Requirements => _requirements;
     public IReadOnlyList<IntakeRound> Rounds => _rounds;
     public IReadOnlyList<EmailTemplate> EmailTemplates => _emailTemplates;
+    public FormLayout? FormLayout => _formLayout;
+    public ScreeningRuleSet? ScreeningRuleSet => _screeningRuleSet;
     public IntakeRound? ActiveRound => _rounds.SingleOrDefault(round => round.IsOpen);
 
     public Result<IntakeRound> CreateRound(string? name)
@@ -56,7 +62,13 @@ public sealed class Vacancy : Entity
     {
         var round = _rounds.SingleOrDefault(item => item.Id == roundId);
         var closeResult = VacancyRoundRules.EnsureCanCloseRound(Status, round, roundId);
-        return closeResult.IsFailure ? closeResult : round!.Close(closedAt);
+        if (closeResult.IsFailure)
+        {
+            return closeResult;
+        }
+
+        var result = round!.Close(closedAt);
+        return result.IsFailure ? result : Result.Success();
     }
 
     public static Result<Vacancy> Create(
@@ -102,6 +114,105 @@ public sealed class Vacancy : Entity
         NeededHires = neededHires;
         ReplaceRequirements(requirementList.Value);
         return Result.Success();
+    }
+
+    public Result<FormLayout> UpsertFormLayout(FormLayoutDefinition definition)
+    {
+        var openResult = VacancyLifecycleRules.EnsureOpen(
+            Status,
+            "A closed vacancy must be reopened before its Form Layout can be changed.");
+        if (openResult.IsFailure)
+        {
+            return Result<FormLayout>.Failure(openResult.Error);
+        }
+
+        if (_formLayout is null)
+        {
+            return Result<FormLayout>.Failure(FormLayoutErrors.SnapshotRequired(Id));
+        }
+
+        var replaceResult = _formLayout.Replace(definition);
+        if (replaceResult.IsFailure)
+        {
+            return Result<FormLayout>.Failure(replaceResult.Error);
+        }
+
+        Raise(new FormLayoutUpsertedDomainEvent(Id));
+        return _formLayout;
+    }
+
+    public Result<ScreeningRuleSet> UpsertScreeningRules(
+        ScreeningRuleDefinition definition)
+    {
+        var openResult = VacancyLifecycleRules.EnsureOpen(
+            Status,
+            "A closed vacancy must be reopened before its Screening Rules can be changed.");
+        if (openResult.IsFailure)
+        {
+            return Result<ScreeningRuleSet>.Failure(openResult.Error);
+        }
+
+        if (_formLayout is null || !_formLayout.IsValid)
+        {
+            return Result<ScreeningRuleSet>.Failure(ScreeningRuleSetErrors.SnapshotRequired(Id));
+        }
+
+        if (_screeningRuleSet is null)
+        {
+            var createResult = ScreeningRuleSet.Create(Id, _formLayout, definition);
+            if (createResult.IsFailure)
+            {
+                return createResult;
+            }
+
+            _screeningRuleSet = createResult.Value;
+            Raise(new ScreeningRuleSetUpsertedDomainEvent(Id));
+            return createResult.Value;
+        }
+
+        var replaceResult = _screeningRuleSet.Replace(_formLayout, definition);
+        if (replaceResult.IsFailure)
+        {
+            return Result<ScreeningRuleSet>.Failure(replaceResult.Error);
+        }
+
+        Raise(new ScreeningRuleSetUpsertedDomainEvent(Id));
+        return _screeningRuleSet;
+    }
+
+    internal Result<FormLayout> UpsertFormLayout(
+        FormLayoutDefinition definition,
+        IReadOnlyList<string> headerSnapshot)
+    {
+        var openResult = VacancyLifecycleRules.EnsureOpen(
+            Status,
+            "A closed vacancy must be reopened before its Form Layout can be changed.");
+        if (openResult.IsFailure)
+        {
+            return Result<FormLayout>.Failure(openResult.Error);
+        }
+
+        if (_formLayout is null)
+        {
+            var createResult = FormLayout.Create(Id, headerSnapshot, definition);
+            if (createResult.IsFailure)
+            {
+                return createResult;
+            }
+
+            _formLayout = createResult.Value;
+            Raise(new FormLayoutUpsertedDomainEvent(Id));
+            return createResult.Value;
+        }
+
+        var replaceResult = _formLayout.ReplaceFromImport(definition, headerSnapshot);
+        if (replaceResult.IsFailure)
+        {
+            return Result<FormLayout>.Failure(replaceResult.Error);
+        }
+
+        Raise(new FormLayoutUpsertedDomainEvent(Id));
+        return _formLayout;
     }
 
     public Result Close(DateTimeOffset closedAt)
@@ -218,12 +329,49 @@ public sealed class Vacancy : Entity
         return candidateResult.Value;
     }
 
+    public Result<Candidate> ImportFormCandidate(CandidateFormImportData importData)
+    {
+        ArgumentNullException.ThrowIfNull(importData);
+
+        var roundResult = EnsureOpenRound(importData.IntakeRoundId, requireActive: false);
+        if (roundResult.IsFailure)
+        {
+            return Result<Candidate>.Failure(roundResult.Error);
+        }
+
+        var candidateResult = Candidate.ImportForm(importData);
+        if (candidateResult.IsFailure)
+        {
+            return candidateResult;
+        }
+
+        roundResult.Value.AddCandidate(candidateResult.Value);
+        return candidateResult.Value;
+    }
+
     public Result<IntakeRound> EnsureCanRemoveCandidate(long roundId)
     {
         var openResult = VacancyLifecycleRules.EnsureCanRemoveCandidate(Status);
         return openResult.IsFailure
             ? Result<IntakeRound>.Failure(openResult.Error)
             : EnsureOpenRound(roundId, requireActive: false);
+    }
+
+    public Result<IntakeRound> EnsureCanRemoveCandidate(
+        long roundId,
+        Candidate candidate)
+    {
+        ArgumentNullException.ThrowIfNull(candidate);
+
+        var roundResult = EnsureCanRemoveCandidate(roundId);
+        if (roundResult.IsFailure || candidate.IntakeSource != CandidateIntakeSource.Form)
+        {
+            return roundResult;
+        }
+
+        return candidate.ScreenedOut
+            ? Result<IntakeRound>.Failure(CandidateErrors.ScreenedOut(candidate.Id, candidate.FiredRules))
+            : roundResult;
     }
 
     public Result<IntakeRound> EnsureCanReviewCandidate(long roundId)
@@ -252,12 +400,13 @@ public sealed class Vacancy : Entity
         long roundId,
         long candidateId,
         string? fullName,
-        string? contactEmail) =>
+        string? contactEmail,
+        string? contactPhone = null) =>
         MutateCandidate(
             roundId,
             candidateId,
             EnsureCanReviewCandidate,
-            candidate => candidate.UpdateDetails(fullName, contactEmail));
+            candidate => candidate.UpdateDetails(fullName, contactEmail, contactPhone));
 
     public Result<Candidate> UpdateCandidateNotes(
         long roundId,
@@ -328,7 +477,9 @@ public sealed class Vacancy : Entity
             var promoteResult = candidate.PromoteTo(
                 activeRound!.Id,
                 sourceRound!.RoundNumber,
-                promotedAt);
+                promotedAt,
+                _formLayout,
+                _screeningRuleSet);
             if (promoteResult.IsFailure)
             {
                 return Result<IReadOnlyList<Candidate>>.Failure(promoteResult.Error);

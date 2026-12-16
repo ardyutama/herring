@@ -1,4 +1,5 @@
 using FluentValidation;
+using hr_sat.Domain;
 using hr_sat.Domain.Candidates;
 
 namespace hr_sat.Application.Features.Candidates.UpdateReview;
@@ -13,8 +14,7 @@ public sealed class UpdateCandidateReviewCommandValidator
         RuleFor(command => command.CandidateId).GreaterThan(0);
         RuleFor(command => command.ReviewStatus)
             .Must(status =>
-                status is not null &&
-                Enum.TryParse<CandidateReviewStatus>(status, true, out var parsed) &&
+                EnumParsing.TryParseDefined<CandidateReviewStatus>(status, out var parsed) &&
                 parsed != CandidateReviewStatus.New)
             .WithMessage("Review status must be shortlisted, flagged, or rejected.");
         RuleFor(command => command.Notes)

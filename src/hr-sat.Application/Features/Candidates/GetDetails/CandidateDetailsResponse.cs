@@ -9,6 +9,7 @@ public sealed record CandidateDetailsResponse(
     IReadOnlyList<CandidatePriorApplicationResponse> PriorApplications,
     string? FullName,
     string? ContactEmail,
+    string? ContactPhone,
     string? Notes,
     IReadOnlyList<CandidateRequirementReviewResponse> RequirementReviews,
     string? SourceSenderName,
@@ -16,8 +17,12 @@ public sealed record CandidateDetailsResponse(
     string? SourceSubject,
     string? SourceBodyText,
     DateTimeOffset? SourceSentAt,
-    string SourceOriginalFilename,
-    IReadOnlyList<CandidateDocumentResponse> Documents);
+    string? SourceOriginalFilename,
+    IReadOnlyList<CandidateDocumentResponse> Documents,
+    string IntakeSource,
+    bool IsResubmitted,
+    IReadOnlyList<CandidateFormResponseResponse> FormResponses,
+    CandidateScreeningResponse? Screening = null);
 
 public sealed record CandidateRequirementReviewResponse(long RequirementId, bool Confirmed);
 
@@ -27,3 +32,10 @@ public sealed record CandidateDocumentResponse(
     long SizeBytes,
     bool IsPrimary,
     string DownloadUrl);
+
+public sealed record CandidateFormResponseResponse(
+    IReadOnlyList<string> Cells,
+    string FormTimestampRaw,
+    DateTimeOffset? FormTimestampParsed,
+    bool IsCurrent,
+    DateTimeOffset ImportedAt);
