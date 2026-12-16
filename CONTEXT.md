@@ -113,7 +113,7 @@ A Picked Column bound to no role, rendered display-only on the review page in co
 _Avoid_: Display field, extra column
 
 **Screening Rule**:
-A vacancy-owned condition over one form column (`equals`, `not-equals`, `is-empty`, `not-empty`, `contains` — text only, no type parsing), AND-combined with the vacancy's other rules, evaluated against stored raw Form Responses. Rules never screen Source Email candidates (they have no form columns). Editable while the vacancy is open; re-evaluated live so reclassification is free.
+A vacancy-owned condition over one form column (`equals`, `not-equals`, `is-empty`, `not-empty`, `contains` — text only, no type parsing), AND-combined with the vacancy's other rules, evaluated against stored raw Form Responses. Rules never screen Source Email candidates (they have no form columns). Editable while the vacancy is open; editing rules recomputes active-round candidates so reclassification stays reversible while settled rounds stay untouched.
 _Avoid_: Knockout filter, auto-reject, validation rule
 
 **Screened Out**:
@@ -121,7 +121,7 @@ The computed import disposition of a Form Response candidate failing at least on
 _Avoid_: Filtered, deleted, auto-rejected
 
 **Screening Verdict**:
-A candidate's stored screening outcome: whether it is Screened Out plus the fired rules' display descriptors. Written once at Round Closure as the candidate's screening freezes; closed-round reads render it verbatim forever (rules may later be edited or deleted without touching it), while active-round candidates carry no verdict and are evaluated live. Promoting a candidate into a new round clears the verdict so the active round re-evaluates.
+A candidate's stored screening outcome: whether it is Screened Out plus the fired rules' display descriptors. Maintained on active-round writes (import, resubmission, layout edits, drift confirmation, rule edits, and promotion) and settled unchanged at Round Closure so closed-round reads render it verbatim forever even after rules or labels change. Promoting a candidate into an active round recomputes its verdict against the active round's current rules and layout.
 _Avoid_: Screening result, cached verdict
 
 **Resubmitted**:

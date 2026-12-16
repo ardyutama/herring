@@ -1,5 +1,6 @@
 using hr_sat.Application.Abstractions.Data;
 using hr_sat.Application.Features.Candidates.PriorApplications;
+using hr_sat.Application.Features.Shared;
 using hr_sat.Domain;
 using hr_sat.Domain.Candidates;
 using hr_sat.Domain.Candidates.FormResponses;
@@ -63,6 +64,16 @@ internal static class FormImportPipeline
                 if (snapshotResult.IsFailure)
                 {
                     return Result<ImportFormResponse>.Failure(snapshotResult.Error);
+                }
+
+                if (vacancy.ScreeningRuleSet is { Rules.Count: > 0 })
+                {
+                    await ActiveRoundScreeningRefresher.RefreshAsync(
+                        round.Id,
+                        layout,
+                        vacancy.ScreeningRuleSet,
+                        dbContext,
+                        cancellationToken);
                 }
             }
         }
@@ -141,6 +152,8 @@ internal static class FormImportPipeline
                     }
 
                     current.Candidate.PrefillDetailsFromLayout(layout);
+                    current.Candidate.RefreshCvLink(layout);
+                    current.Candidate.RefreshScreening(layout, vacancy.ScreeningRuleSet);
                     break;
                 }
             }
@@ -197,11 +210,13 @@ internal static class FormImportPipeline
             .Where(candidate =>
                 candidate.IntakeRoundId == activeRound.Id &&
                 candidate.IntakeSource == CandidateIntakeSource.Form)
-            .Include(candidate => candidate.FormResponses)
+            .Include(candidate => candidate.FormResponses.Where(response => response.IsCurrent))
             .ToListAsync(cancellationToken);
         foreach (var candidate in candidates)
         {
             candidate.PrefillDetailsFromLayout(layout);
+            candidate.RefreshCvLink(layout);
+            candidate.RefreshScreening(layout, vacancy.ScreeningRuleSet);
         }
     }
 
@@ -238,6 +253,8 @@ internal static class FormImportPipeline
         }
 
         candidate.PrefillDetailsFromLayout(layout);
+        candidate.RefreshCvLink(layout);
+        candidate.RefreshScreening(layout, vacancy.ScreeningRuleSet);
         dbContext.Candidates.Add(candidate);
         return candidate;
     }

@@ -180,6 +180,12 @@ internal sealed class CandidateConfiguration : IEntityTypeConfiguration<Candidat
             .HasColumnType("text");
         entity.Property(candidate => candidate.SourceSentAt)
             .HasColumnName("source_sent_at");
+        entity.Property(candidate => candidate.ReceivedAt)
+            .HasColumnName("received_at");
+        entity.Property(candidate => candidate.CvLink)
+            .HasColumnName("cv_link")
+            .HasColumnType("text");
+        entity.Ignore(candidate => candidate.FiredRules);
         entity.Property(candidate => candidate.SourceOriginalFilename)
             .HasColumnName("source_original_filename")
             .HasColumnType("text");

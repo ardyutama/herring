@@ -32,7 +32,7 @@ internal sealed class PromoteCandidatesCommandHandler(
                 var roundIds = vacancy.Rounds.Select(round => round.Id).ToArray();
                 await dbContext.Candidates
                     .Where(candidate => roundIds.Contains(candidate.IntakeRoundId))
-                    .Include(candidate => candidate.FormResponses)
+                    .Include(candidate => candidate.FormResponses.Where(response => response.IsCurrent))
                     .Include(candidate => candidate.CvDocuments)
                     .LoadAsync(cancellationToken);
 
@@ -74,9 +74,7 @@ internal sealed class PromoteCandidatesCommandHandler(
                 return promotionResult.Value
                     .OrderBy(candidate => candidate.ImportedAt)
                     .ThenBy(candidate => candidate.Id)
-                    .Select(candidate => CandidateSummaryMapper.Map(
-                        candidate,
-                        ScreeningContext.Of(vacancy.ScreeningRuleSet, vacancy.FormLayout)))
+                    .Select(CandidateSummaryMapper.Map)
                     .ToArray();
             },
             cancellationToken);

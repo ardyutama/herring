@@ -1,7 +1,6 @@
 using hr_sat.Application.Abstractions.Data;
 using hr_sat.Application.Features.Candidates;
 using hr_sat.Application.Features.Candidates.PriorApplications;
-using hr_sat.Application.Features.Shared;
 using hr_sat.Domain;
 using hr_sat.Domain.Candidates;
 using hr_sat.Domain.Candidates.FormResponses;
@@ -18,12 +17,12 @@ internal static class CandidateDetailsReader
         IApplicationDbContext dbContext,
         CancellationToken cancellationToken)
     {
-        var round = await dbContext.IntakeRounds
+        var roundExists = await dbContext.IntakeRounds
             .AsNoTracking()
-            .Where(item => item.Id == roundId && item.VacancyId == vacancyId)
-            .Select(item => new { item.ClosedAt })
-            .SingleOrDefaultAsync(cancellationToken);
-        if (round is null)
+            .AnyAsync(
+                item => item.Id == roundId && item.VacancyId == vacancyId,
+                cancellationToken);
+        if (!roundExists)
         {
             return Result<CandidateDetailsResponse>.Failure(
                 CandidateErrors.NotFound(candidateId));
@@ -42,12 +41,6 @@ internal static class CandidateDetailsReader
                 CandidateErrors.NotFound(candidateId));
         }
 
-        var context = await ScreeningContextLoader.LoadAsync(
-            vacancyId,
-            round.ClosedAt is not null,
-            dbContext,
-            cancellationToken);
-        var firedRules = candidate.EvaluateScreening(context);
         var candidateWithScreening = new CandidateDetailsResponse(
             candidate.Id,
             candidate.ReviewStatus.ToString().ToLowerInvariant(),
@@ -93,19 +86,14 @@ internal static class CandidateDetailsReader
                     response.ImportedAt))
                 .ToList(),
             CandidateScreeningResponse.From(
-                firedRules.Count > 0,
-                firedRules));
+                candidate.ScreenedOut,
+                candidate.FiredRules));
 
         var normalizedSenderEmail = candidateWithScreening.SourceSenderEmail is not null
             ? CandidateFormIdentity.NormalizeEmail(candidateWithScreening.SourceSenderEmail)
-            : CandidateFormIdentity.NormalizeEmail(await dbContext.CandidateFormResponses
-                .AsNoTracking()
-                .Where(response =>
-                    response.CandidateId == candidateId &&
-                    response.IsCurrent &&
-                    response.IdentityKey != null)
-                .Select(response => response.IdentityKey)
-                .SingleOrDefaultAsync(cancellationToken));
+            : CandidateFormIdentity.NormalizeEmail(
+                candidate.FormResponses
+                    .SingleOrDefault(response => response.IsCurrent)?.IdentityKey);
         if (normalizedSenderEmail is null)
         {
             return candidateWithScreening;

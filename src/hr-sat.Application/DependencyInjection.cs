@@ -1,5 +1,6 @@
 using hr_sat.Application.Abstractions.Data;
 using hr_sat.Application.Abstractions.Messaging;
+using hr_sat.Application.Features.Candidates.Shared;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using hr_sat.Application.Abstractions.Behaviors;
@@ -31,6 +32,7 @@ public static class DependencyInjection
         services.TryDecorate(typeof(ICommandHandler<,>), typeof(ValidationDecorator<,>));
         services.TryDecorate(typeof(IQueryHandler<,>), typeof(QueryValidationDecorator<,>));
         services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
+        services.AddScoped<ICandidateListReader, CandidateListReader>();
 
         return services;
     }

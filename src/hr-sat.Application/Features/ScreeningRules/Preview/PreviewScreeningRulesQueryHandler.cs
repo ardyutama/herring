@@ -45,27 +45,44 @@ internal sealed class PreviewScreeningRulesQueryHandler(IApplicationDbContext db
             return EmptyPreview(ruleSet);
         }
 
-        var candidates = await dbContext.Candidates
+        var currentCells = await dbContext.Candidates
             .AsNoTracking()
             .Where(candidate =>
                 candidate.IntakeRoundId == activeRoundId.Value &&
                 candidate.IntakeSource == CandidateIntakeSource.Form)
-            .Include(candidate => candidate.FormResponses)
+            .Select(candidate => candidate.FormResponses
+                .Where(response => response.IsCurrent)
+                .Select(response => response.Cells)
+                .FirstOrDefault())
             .ToListAsync(cancellationToken);
 
-        var context = ScreeningContext.Live(ruleSet, layout);
-        var firedRules = candidates
-            .Select(candidate => candidate.EvaluateScreening(context))
-            .ToArray();
-        var perRule = ruleSet.Rules
-            .Select((_, index) => new ScreeningRulePreviewResponse(
-                index,
-                firedRules.Count(fired => fired.Any(rule => rule.Index == index))))
+        var perRuleCounts = new int[ruleSet.Rules.Count];
+        var screenedOutCount = 0;
+        foreach (var cells in currentCells)
+        {
+            if (cells is null)
+            {
+                continue;
+            }
+
+            var fired = ruleSet.Evaluate(cells);
+            if (fired.Count > 0)
+            {
+                screenedOutCount++;
+                foreach (var index in fired)
+                {
+                    perRuleCounts[index]++;
+                }
+            }
+        }
+
+        var perRule = perRuleCounts
+            .Select((count, index) => new ScreeningRulePreviewResponse(index, count))
             .ToArray();
 
         return new ScreeningRulesPreviewResponse(
-            candidates.Count,
-            firedRules.Count(fired => fired.Count > 0),
+            currentCells.Count,
+            screenedOutCount,
             perRule);
     }
 

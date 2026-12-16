@@ -1,7 +1,5 @@
 using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Features.Shared;
 using hr_sat.Domain.Candidates;
-using hr_sat.Domain.IntakeRounds;
 using hr_sat.Domain.Vacancies;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,28 +16,30 @@ internal static class VacancyProgress
             .OrderBy(vacancy => vacancy.CreatedAt)
             .ThenBy(vacancy => vacancy.Id)
             .ToListAsync(cancellationToken);
+        if (vacancies.Count == 0)
+        {
+            return [];
+        }
+
         var vacancyIds = vacancies.Select(vacancy => vacancy.Id).ToArray();
-        var rounds = await dbContext.IntakeRounds
-            .AsNoTracking()
-            .Where(round => vacancyIds.Contains(round.VacancyId))
-            .ToListAsync(cancellationToken);
-        var roundIds = rounds.Select(round => round.Id).ToArray();
-        var candidates = await dbContext.Candidates
-            .AsNoTracking()
-            .Where(candidate => roundIds.Contains(candidate.IntakeRoundId))
-            .Include(candidate => candidate.FormResponses)
-            .ToListAsync(cancellationToken);
-        var contexts = await ScreeningContextLoader.LoadLiveAsync(
-            vacancyIds,
-            dbContext,
-            cancellationToken);
+        var aggregates = await (
+            from round in dbContext.IntakeRounds.AsNoTracking()
+            where vacancyIds.Contains(round.VacancyId)
+            join candidate in dbContext.Candidates.AsNoTracking()
+                on round.Id equals candidate.IntakeRoundId
+            group candidate by round.VacancyId into grouped
+            select new VacancyAggregate(
+                grouped.Key,
+                grouped.Count(c => !c.ScreenedOut),
+                grouped.Count(c => !c.ScreenedOut && c.ReviewStatus == CandidateReviewStatus.New),
+                grouped.Count(c => !c.ScreenedOut && c.ReviewStatus == CandidateReviewStatus.Flagged),
+                grouped.Count(c => !c.ScreenedOut && c.ReviewStatus == CandidateReviewStatus.Shortlisted),
+                grouped.Count(c => !c.ScreenedOut && c.ReviewStatus == CandidateReviewStatus.Rejected),
+                grouped.Count(c => c.HireOutcome == CandidateHireOutcome.Hired)))
+            .ToDictionaryAsync(item => item.VacancyId, cancellationToken);
 
         return vacancies
-            .Select(vacancy => ProjectSummary(
-                vacancy,
-                rounds.Where(round => round.VacancyId == vacancy.Id).ToArray(),
-                candidates,
-                contexts))
+            .Select(vacancy => ProjectSummary(vacancy, aggregates.GetValueOrDefault(vacancy.Id)))
             .ToArray();
     }
 
@@ -53,27 +53,32 @@ internal static class VacancyProgress
             .Where(round => round.VacancyId == vacancy.Id)
             .OrderBy(round => round.RoundNumber)
             .ToListAsync(cancellationToken);
-        var candidates = await dbContext.Candidates
-            .AsNoTracking()
-            .Where(candidate => dbContext.IntakeRounds.Any(round =>
-                round.Id == candidate.IntakeRoundId &&
-                round.VacancyId == vacancy.Id))
-            .Include(candidate => candidate.FormResponses)
-            .ToListAsync(cancellationToken);
-        var context = await ScreeningContextLoader.LoadLiveAsync(
-            [vacancy.Id],
-            dbContext,
-            cancellationToken);
-        var liveContext = context.GetValueOrDefault(vacancy.Id, ScreeningContext.None);
-        var candidateRows = rounds
-            .SelectMany(round => candidates
-                .Where(candidate => candidate.IntakeRoundId == round.Id)
-                .Select(candidate => new CandidateRound(
-                    candidate,
-                    !round.IsOpen ? ScreeningContext.Frozen : liveContext)))
-            .ToArray();
-        var progress = BuildProgress(candidateRows);
-        var hiring = BuildHiring(candidateRows, vacancy.NeededHires);
+        var roundIds = rounds.Select(round => round.Id).ToArray();
+        var roundAggregates = roundIds.Length == 0
+            ? new Dictionary<long, RoundAggregate>()
+            : await dbContext.Candidates
+                .AsNoTracking()
+                .Where(candidate => roundIds.Contains(candidate.IntakeRoundId))
+                .GroupBy(candidate => candidate.IntakeRoundId)
+                .Select(grouped => new RoundAggregate(
+                    grouped.Key,
+                    grouped.Count(),
+                    grouped.Count(c => !c.ScreenedOut),
+                    grouped.Count(c =>
+                        !c.ScreenedOut &&
+                        (c.ReviewStatus == CandidateReviewStatus.Shortlisted ||
+                         c.ReviewStatus == CandidateReviewStatus.Rejected)),
+                    grouped.Count(c => c.HireOutcome == CandidateHireOutcome.Hired)))
+                .ToDictionaryAsync(item => item.RoundId, cancellationToken);
+
+        var visibleTotal = roundAggregates.Values.Sum(item => item.VisibleTotal);
+        var decided = roundAggregates.Values.Sum(item => item.Decided);
+        var activeHires = roundAggregates.Values.Sum(item => item.ActiveHires);
+
+        var progress = new VacancyProgressResponse(decided, visibleTotal);
+        var hiring = vacancy.NeededHires.HasValue
+            ? new VacancyHiringResponse(vacancy.NeededHires.Value, activeHires)
+            : null;
 
         return VacancyDetailsResponse.From(
             vacancy,
@@ -84,75 +89,50 @@ internal static class VacancyProgress
                 round.Name,
                 round.IsOpen ? "open" : "closed",
                 round.ClosedAt,
-                candidates.Count(candidate => candidate.IntakeRoundId == round.Id))).ToArray(),
+                roundAggregates.TryGetValue(round.Id, out var agg) ? agg.Total : 0)).ToArray(),
             hiring);
     }
 
     private static VacancySummaryResponse ProjectSummary(
         Vacancy vacancy,
-        IReadOnlyList<IntakeRound> rounds,
-        IReadOnlyList<Candidate> candidates,
-        IReadOnlyDictionary<long, ScreeningContext> contexts)
+        VacancyAggregate? aggregate)
     {
-        var liveContext = contexts.GetValueOrDefault(vacancy.Id, ScreeningContext.None);
-        var candidateRows = rounds
-            .SelectMany(round => candidates
-                .Where(candidate => candidate.IntakeRoundId == round.Id)
-                .Select(candidate => new CandidateRound(
-                    candidate,
-                    !round.IsOpen ? ScreeningContext.Frozen : liveContext)))
-            .ToArray();
+        var visibleTotal = aggregate?.VisibleTotal ?? 0;
+        var countNew = aggregate?.New ?? 0;
+        var countFlagged = aggregate?.Flagged ?? 0;
+        var countShortlisted = aggregate?.Shortlisted ?? 0;
+        var countRejected = aggregate?.Rejected ?? 0;
+        var activeHires = aggregate?.ActiveHires ?? 0;
 
         return new VacancySummaryResponse(
             vacancy.Id,
             vacancy.Title,
             vacancy.OpenedOn,
             vacancy.Status == VacancyStatus.Open ? "open" : "closed",
-            BuildProgress(candidateRows),
-            BuildReviewCounts(candidateRows),
-            BuildHiring(candidateRows, vacancy.NeededHires));
+            new VacancyProgressResponse(countShortlisted + countRejected, visibleTotal),
+            new VacancyReviewCountsResponse(
+                countNew,
+                countFlagged,
+                countShortlisted,
+                countRejected),
+            vacancy.NeededHires.HasValue
+                ? new VacancyHiringResponse(vacancy.NeededHires.Value, activeHires)
+                : null);
     }
 
-    private static VacancyProgressResponse BuildProgress(
-        IReadOnlyList<CandidateRound> candidateRows)
-    {
-        var visibleCandidates = candidateRows
-            .Where(row => !row.ScreenedOut)
-            .ToArray();
+    private sealed record VacancyAggregate(
+        long VacancyId,
+        int VisibleTotal,
+        int New,
+        int Flagged,
+        int Shortlisted,
+        int Rejected,
+        int ActiveHires);
 
-        return new VacancyProgressResponse(
-            visibleCandidates.Count(row =>
-                row.Candidate.ReviewStatus is
-                    CandidateReviewStatus.Shortlisted or CandidateReviewStatus.Rejected),
-            visibleCandidates.Length);
-    }
-
-    private static VacancyReviewCountsResponse BuildReviewCounts(
-        IReadOnlyList<CandidateRound> candidateRows)
-    {
-        var visibleCandidates = candidateRows
-            .Where(row => !row.ScreenedOut)
-            .Select(row => row.Candidate)
-            .ToArray();
-
-        return new VacancyReviewCountsResponse(
-            visibleCandidates.Count(candidate => candidate.ReviewStatus == CandidateReviewStatus.New),
-            visibleCandidates.Count(candidate => candidate.ReviewStatus == CandidateReviewStatus.Flagged),
-            visibleCandidates.Count(candidate => candidate.ReviewStatus == CandidateReviewStatus.Shortlisted),
-            visibleCandidates.Count(candidate => candidate.ReviewStatus == CandidateReviewStatus.Rejected));
-    }
-
-    private static VacancyHiringResponse? BuildHiring(
-        IReadOnlyList<CandidateRound> candidateRows,
-        int? neededHires) =>
-        neededHires.HasValue
-            ? new VacancyHiringResponse(
-                neededHires.Value,
-                candidateRows.Count(row => row.Candidate.HireOutcome == CandidateHireOutcome.Hired))
-            : null;
-
-    private sealed record CandidateRound(Candidate Candidate, ScreeningContext Context)
-    {
-        public bool ScreenedOut { get; } = Candidate.EvaluateScreening(Context).Count > 0;
-    }
+    private sealed record RoundAggregate(
+        long RoundId,
+        int Total,
+        int VisibleTotal,
+        int Decided,
+        int ActiveHires);
 }

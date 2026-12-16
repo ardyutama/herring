@@ -331,7 +331,9 @@ public sealed class CandidateDomainTests
             ["Timestamp", "Applicant", "person@example.com", "  https://drive.example.com/cv  "],
             parsed: null);
 
-        candidate.CvLink(CreateCvLinkLayout()).ShouldBe("https://drive.example.com/cv");
+        candidate.RefreshCvLink(CreateCvLinkLayout()).ShouldBeTrue();
+        candidate.CvLink.ShouldBe("https://drive.example.com/cv");
+        candidate.RefreshCvLink(CreateCvLinkLayout()).ShouldBeFalse();
     }
 
     [Fact]
@@ -339,7 +341,8 @@ public sealed class CandidateDomainTests
     {
         var candidate = CandidateTestData.CreateCandidate(1);
 
-        candidate.CvLink(CreateCvLinkLayout()).ShouldBeNull();
+        candidate.RefreshCvLink(CreateCvLinkLayout()).ShouldBeFalse();
+        candidate.CvLink.ShouldBeNull();
     }
 
     [Fact]
@@ -349,7 +352,8 @@ public sealed class CandidateDomainTests
             ["Timestamp", "Applicant", "person@example.com", "https://drive.example.com/cv"],
             parsed: null);
 
-        candidate.CvLink(null).ShouldBeNull();
+        candidate.RefreshCvLink(null).ShouldBeFalse();
+        candidate.CvLink.ShouldBeNull();
     }
 
     [Fact]
@@ -368,7 +372,8 @@ public sealed class CandidateDomainTests
             ["Timestamp", "Applicant", "person@example.com", "https://drive.example.com/cv"],
             parsed: null);
 
-        candidate.CvLink(unboundLayoutResult.Value).ShouldBeNull();
+        candidate.RefreshCvLink(unboundLayoutResult.Value).ShouldBeFalse();
+        candidate.CvLink.ShouldBeNull();
     }
 
     [Theory]
@@ -391,7 +396,8 @@ public sealed class CandidateDomainTests
             ["Timestamp", "Applicant", "person@example.com", cell],
             parsed: null);
 
-        candidate.CvLink(CreateCvLinkLayout()).ShouldBeNull();
+        candidate.RefreshCvLink(CreateCvLinkLayout()).ShouldBeFalse();
+        candidate.CvLink.ShouldBeNull();
     }
 
     [Theory]
@@ -403,7 +409,8 @@ public sealed class CandidateDomainTests
             ["Timestamp", "Applicant", "person@example.com", cell],
             parsed: null);
 
-        candidate.CvLink(CreateCvLinkLayout()).ShouldBe(expected);
+        candidate.RefreshCvLink(CreateCvLinkLayout()).ShouldBeTrue();
+        candidate.CvLink.ShouldBe(expected);
     }
 
     [Theory]
@@ -446,7 +453,8 @@ public sealed class CandidateDomainTests
     {
         var candidate = CreateFormCandidate(["Timestamp", "Applicant"], parsed: null);
 
-        candidate.CvLink(CreateCvLinkLayout()).ShouldBeNull();
+        candidate.RefreshCvLink(CreateCvLinkLayout()).ShouldBeFalse();
+        candidate.CvLink.ShouldBeNull();
     }
 
     [Theory]

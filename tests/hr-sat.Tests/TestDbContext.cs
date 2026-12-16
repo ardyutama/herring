@@ -8,6 +8,7 @@ using hr_sat.Domain.Candidates.FormResponses;
 using hr_sat.Domain.Vacancies.FormLayouts;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -117,6 +118,10 @@ internal sealed class TestDbContext : DbContext, IApplicationDbContext
             entity.Property(candidate => candidate.IntakeRoundId).IsRequired();
             entity.Property(candidate => candidate.SourceSentAt)
                 .HasConversion(nullableDateTimeOffsetConverter);
+            entity.Property(candidate => candidate.ReceivedAt)
+                .HasConversion(nullableDateTimeOffsetConverter);
+            entity.Property(candidate => candidate.CvLink);
+            entity.Ignore(candidate => candidate.FiredRules);
             entity.Property(candidate => candidate.ImportedAt)
                 .HasConversion(dateTimeOffsetConverter);
             entity.Property(candidate => candidate.ReviewStatus).HasConversion<string>();
@@ -133,7 +138,14 @@ internal sealed class TestDbContext : DbContext, IApplicationDbContext
                     verdict => verdict == null ? null : JsonSerializer.Serialize(verdict),
                     json => json == null
                         ? null
-                        : JsonSerializer.Deserialize<ScreeningRuleMatch[]>(json));
+                        : JsonSerializer.Deserialize<ScreeningRuleMatch[]>(json))
+                .Metadata.SetValueComparer(new ValueComparer<IReadOnlyList<ScreeningRuleMatch>?>(
+                    (left, right) => left == null && right == null ||
+                        left != null && right != null && left.SequenceEqual(right),
+                    value => value == null
+                        ? 0
+                        : value.Aggregate(0, (hash, item) => HashCode.Combine(hash, item.GetHashCode())),
+                    value => value == null ? null : value.ToArray()));
             entity.HasMany(candidate => candidate.CvDocuments)
                 .WithOne()
                 .HasForeignKey(document => document.CandidateId)

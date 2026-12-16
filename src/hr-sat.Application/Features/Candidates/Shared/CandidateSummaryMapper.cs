@@ -1,19 +1,15 @@
 using hr_sat.Application.Features.Candidates.List;
 using hr_sat.Domain.Candidates;
-using hr_sat.Domain.Vacancies;
 
 namespace hr_sat.Application.Features.Candidates.Shared;
 
 internal static class CandidateSummaryMapper
 {
-    public static CandidateSummaryResponse Map(
-        Candidate candidate,
-        ScreeningContext context)
+    public static CandidateSummaryResponse Map(Candidate candidate)
     {
-        var firedRules = candidate.EvaluateScreening(context);
         var screening = CandidateScreeningResponse.From(
-            firedRules.Count > 0,
-            firedRules);
+            candidate.ScreenedOut,
+            candidate.FiredRules);
         return new CandidateSummaryResponse(
             candidate.Id,
             candidate.FullName,
@@ -28,7 +24,7 @@ internal static class CandidateSummaryMapper
             candidate.CvDocuments.Count,
             candidate.IntakeSource.ToString().ToLowerInvariant(),
             candidate.IsResubmitted,
-            candidate.CvLink(context.Layout),
+            candidate.CvLink,
             screening.ScreenedOut,
             screening.FiredRules);
     }

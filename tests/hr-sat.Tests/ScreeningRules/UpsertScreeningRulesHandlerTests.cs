@@ -1,6 +1,8 @@
 using hr_sat.Application.Features.ScreeningRules;
 using hr_sat.Application.Features.ScreeningRules.Upsert;
 using hr_sat.Domain;
+using hr_sat.Domain.Candidates;
+using hr_sat.Domain.Candidates.FormResponses;
 using hr_sat.Domain.Vacancies;
 using hr_sat.Domain.Vacancies.FormLayouts;
 using hr_sat.Tests.Candidates;
@@ -114,6 +116,71 @@ public sealed class UpsertScreeningRulesHandlerTests
             new ScreeningRule(3, ScreeningOperator.Equals, "Yes")
         ]);
         vacancy.DomainEvents.ShouldContain(item => item is ScreeningRuleSetUpsertedDomainEvent);
+    }
+
+    [Fact]
+    public async Task Handle_Should_RecomputeActiveRoundScreeningAndLeaveClosedRoundFrozen_WhenRulesChange()
+    {
+        await using var dbContext = new TestDbContext();
+        var vacancy = await SeedVacancyWithLayoutAsync(dbContext);
+        var layout = await dbContext.FormLayouts.SingleAsync();
+        var closedRound = vacancy.Rounds.Single();
+        var importedAt = new DateTimeOffset(2026, 9, 18, 10, 0, 0, TimeSpan.Zero);
+
+        var closedCandidate = AddFormCandidate(closedRound.Id, ["2026-09-18T10:00:00Z", "Closed", "closed@example.com", "No"], importedAt);
+        dbContext.Candidates.Add(closedCandidate);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var handler = new UpsertScreeningRulesCommandHandler(dbContext);
+        (await handler.Handle(
+            new UpsertScreeningRulesCommand(
+                vacancy.Id,
+                [new ScreeningRule(3, ScreeningOperator.Equals, "no")]),
+            CancellationToken.None)).IsSuccess.ShouldBeTrue();
+
+        vacancy.CloseRound(closedRound.Id, importedAt.AddHours(1)).IsSuccess.ShouldBeTrue();
+        var activeRound = vacancy.CreateRound("Wave 2").Value;
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var activeScreened = AddFormCandidate(activeRound.Id, ["2026-09-19T10:00:00Z", "Active No", "no@example.com", "\tNo\n"], importedAt);
+        var activePassing = AddFormCandidate(activeRound.Id, ["2026-09-19T11:00:00Z", "Active Yes", "yes@example.com", "Yes"], importedAt);
+        var activeEmail = CandidateTestData.CreateCandidate(activeRound.Id);
+        activeScreened.RefreshScreening(layout, await dbContext.ScreeningRuleSets.SingleAsync());
+        dbContext.Candidates.AddRange(activeScreened, activePassing, activeEmail);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var updateResult = await handler.Handle(
+            new UpsertScreeningRulesCommand(
+                vacancy.Id,
+                [new ScreeningRule(3, ScreeningOperator.Equals, "yes")]),
+            CancellationToken.None);
+
+        updateResult.IsSuccess.ShouldBeTrue();
+        var persistedClosed = await dbContext.Candidates.AsNoTracking().SingleAsync(c => c.Id == closedCandidate.Id);
+        var persistedActiveNo = await dbContext.Candidates.AsNoTracking().SingleAsync(c => c.Id == activeScreened.Id);
+        var persistedActiveYes = await dbContext.Candidates.AsNoTracking().SingleAsync(c => c.Id == activePassing.Id);
+        var persistedEmail = await dbContext.Candidates.AsNoTracking().SingleAsync(c => c.Id == activeEmail.Id);
+
+        persistedClosed.ScreenedOut.ShouldBeTrue();
+        persistedClosed.FiredRules.ShouldHaveSingleItem().Display.ShouldBe("Availability · equals \"no\"");
+        persistedActiveNo.ScreenedOut.ShouldBeFalse();
+        persistedActiveNo.FiredRules.ShouldBeEmpty();
+        persistedActiveYes.ScreenedOut.ShouldBeTrue();
+        persistedActiveYes.FiredRules.ShouldHaveSingleItem().Display.ShouldBe("Availability · equals \"yes\"");
+        persistedEmail.ScreenedOut.ShouldBeFalse();
+    }
+
+    private static Candidate AddFormCandidate(
+        long roundId,
+        IReadOnlyList<string> cells,
+        DateTimeOffset importedAt)
+    {
+        var candidate = Candidate.ImportForm(new CandidateFormImportData(roundId, importedAt)).Value;
+        candidate.AddFormResponse(
+            new CandidateFormResponseData(cells, cells[0], importedAt, cells[2], importedAt),
+            currentResponse: null,
+            isResubmitted: false).IsSuccess.ShouldBeTrue();
+        return candidate;
     }
 
     private static async Task<Vacancy> SeedVacancyWithLayoutAsync(TestDbContext dbContext)

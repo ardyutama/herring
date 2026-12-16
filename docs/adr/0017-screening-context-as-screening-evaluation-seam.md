@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-09-19; implements the ScreeningContext slice from the same-day grill session)
+Superseded (2026-12-16 by the ADR-0014 and ADR-0016 write-time materialization amendments; originally accepted 2026-09-19)
 
 ## Context
 
@@ -72,3 +72,15 @@ satisfy the shared characterization suite.
 - **Scope boundary (reference, do not re-argue):** ADR-0016 owns the
   no-SQL-push-for-screening boundary and its amendment records card 4's closure. Review
   cards 5 (progress hydration) and 6 (jsonb/CASE/batching) stay deferred.
+
+**Supersession (2026-12-16):** once active-round writes materialize `screened_out`,
+`screening_verdict`, `cv_link`, and `received_at` onto `candidate` (ADR-0014 amendment),
+read paths no longer dispatch between live evaluation and frozen verdicts. Every read
+consumer (`CandidateListReader`, `VacancyProgress`, `CandidateDetailsReader`,
+`GetMessagingSummaryQueryHandler`, `GetPromoteSummaryQueryHandler`) queries the stored
+columns directly, and `VacancyProgress` replaces full candidate and form-response graph
+hydration with SQL `GROUP BY` aggregates (closing review card 5). Only
+`PreviewScreeningRulesQueryHandler` evaluates a prospective rule set live, calling
+`ScreeningRuleSet.Evaluate` directly over projected current form-response cells.
+`ScreeningContext`, `ScreeningContextKind`, and `ScreeningContextLoader` have zero
+remaining consumers and are deleted.

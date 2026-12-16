@@ -2,8 +2,6 @@ using hr_sat.Application.Abstractions.Data;
 using hr_sat.Application.Abstractions.Messaging;
 using hr_sat.Application.Features.Shared;
 using hr_sat.Domain;
-using hr_sat.Domain.Candidates;
-using hr_sat.Domain.Vacancies;
 using Microsoft.EntityFrameworkCore;
 
 namespace hr_sat.Application.Features.IntakeRounds.Close;
@@ -20,17 +18,7 @@ internal sealed class CloseIntakeRoundCommandHandler(
         var closeResult = await VacancyWrite.ExecuteAsync(
             command.VacancyId,
             dbContext,
-            async vacancy =>
-            {
-                await dbContext.Candidates
-                    .Where(candidate =>
-                        candidate.IntakeRoundId == command.RoundId &&
-                        candidate.IntakeSource == CandidateIntakeSource.Form)
-                    .Include(candidate => candidate.FormResponses)
-                    .LoadAsync(cancellationToken);
-
-                return vacancy.CloseRound(command.RoundId, timeProvider.GetUtcNow());
-            },
+            vacancy => vacancy.CloseRound(command.RoundId, timeProvider.GetUtcNow()),
             cancellationToken);
         if (closeResult.IsFailure)
         {

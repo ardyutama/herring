@@ -3,6 +3,7 @@ using hr_sat.Application.Abstractions.Messaging;
 using hr_sat.Application.Features.Shared;
 using hr_sat.Domain;
 using hr_sat.Domain.Vacancies;
+using Microsoft.EntityFrameworkCore;
 
 namespace hr_sat.Application.Features.ScreeningRules.Upsert;
 
@@ -16,14 +17,13 @@ internal sealed class UpsertScreeningRulesCommandHandler(IApplicationDbContext d
         var upsertResult = await VacancyWrite.ExecuteLockedAsync<ScreeningRuleSetResponse>(
             command.VacancyId,
             dbContext,
-            vacancy =>
+            async vacancy =>
             {
                 var result = vacancy.UpsertScreeningRules(
                     new ScreeningRuleDefinition(command.Rules));
                 if (result.IsFailure)
                 {
-                    return Task.FromResult(
-                        Result<ScreeningRuleSetResponse>.Failure(result.Error));
+                    return Result<ScreeningRuleSetResponse>.Failure(result.Error);
                 }
 
                 if (result.Value.Id == 0)
@@ -31,8 +31,22 @@ internal sealed class UpsertScreeningRulesCommandHandler(IApplicationDbContext d
                     dbContext.ScreeningRuleSets.Add(result.Value);
                 }
 
-                return Task.FromResult<Result<ScreeningRuleSetResponse>>(
-                    ScreeningRuleSetResponse.From(result.Value));
+                var activeRoundId = await dbContext.IntakeRounds
+                    .AsNoTracking()
+                    .Where(round => round.VacancyId == command.VacancyId && round.ClosedAt == null)
+                    .Select(round => (long?)round.Id)
+                    .SingleOrDefaultAsync(cancellationToken);
+                if (activeRoundId.HasValue)
+                {
+                    await ActiveRoundScreeningRefresher.RefreshAsync(
+                        activeRoundId.Value,
+                        vacancy.FormLayout,
+                        result.Value,
+                        dbContext,
+                        cancellationToken);
+                }
+
+                return ScreeningRuleSetResponse.From(result.Value);
             },
             cancellationToken);
         return upsertResult.IsFailure

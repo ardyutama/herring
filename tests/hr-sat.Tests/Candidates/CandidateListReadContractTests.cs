@@ -1,4 +1,5 @@
 using hr_sat.Application.Abstractions.Data;
+using hr_sat.Application.Features.Candidates.Shared;
 using hr_sat.Domain.Candidates;
 using hr_sat.Domain.Candidates.FormResponses;
 using hr_sat.Domain.IntakeRounds;
@@ -25,27 +26,27 @@ public abstract class CandidateListReadContractTests
             new OperatorCase(
                 ScreeningOperator.Equals,
                 "no",
-                [" No ", "YES", "   "],
-                1),
+                [" No ", "\t\nNo\r\u00A0", "YES", " \t\r\n\u00A0 "],
+                2),
             new OperatorCase(
                 ScreeningOperator.NotEquals,
                 "no",
-                [" YES ", "   ", ""],
+                [" YES ", " \t\r\n\u00A0 ", "", "\tNo\n"],
                 3),
             new OperatorCase(
                 ScreeningOperator.IsEmpty,
                 null,
-                ["   ", "Yes", ""],
+                [" \t\r\n\u00A0 ", "Yes", ""],
                 2),
             new OperatorCase(
                 ScreeningOperator.NotEmpty,
                 null,
-                [" Yes ", "   ", ""],
+                ["\tYes\n", " \t\r\n\u00A0 ", ""],
                 1),
             new OperatorCase(
                 ScreeningOperator.Contains,
                 "yes",
-                [" YES indeed ", "no", ""],
+                ["\u00A0YES indeed\n", "no", " \t\r\n "],
                 1)
         };
 
@@ -72,7 +73,6 @@ public abstract class CandidateListReadContractTests
             var result = await harness.Reader.ReadAsync(
                 new CandidateListReadRequest(
                     seed.Round.Id,
-                    RoundClosed: false,
                     Status: null,
                     Outcome: null,
                     Query: null,
@@ -82,8 +82,8 @@ public abstract class CandidateListReadContractTests
                     PageSize: 100),
                 CancellationToken.None);
 
-            result.Total.ShouldBe(3);
-            result.FilteredTotal.ShouldBe(3);
+            result.Total.ShouldBe(testCase.Cells.Count);
+            result.FilteredTotal.ShouldBe(testCase.Cells.Count);
             result.Rows.Count(row => row.ScreenedOut).ShouldBe(testCase.ScreenedOutCount);
             result.Counts.ScreenedOut.ShouldBe(testCase.ScreenedOutCount);
             result.Rows
@@ -288,7 +288,7 @@ public abstract class CandidateListReadContractTests
         await harness.DbContext.SaveChangesAsync(CancellationToken.None);
 
         var result = await harness.Reader.ReadAsync(
-            Request(seed.Round.Id, roundClosed: true, includeScreenedOut: true),
+            Request(seed.Round.Id, includeScreenedOut: true),
             CancellationToken.None);
 
         var row = result.Rows.ShouldHaveSingleItem();
@@ -495,7 +495,6 @@ public abstract class CandidateListReadContractTests
 
     protected static CandidateListReadRequest Request(
         long roundId,
-        bool roundClosed = false,
         string? status = null,
         string? outcome = null,
         string? query = null,
@@ -505,7 +504,6 @@ public abstract class CandidateListReadContractTests
         int pageSize = 100) =>
         new(
             roundId,
-            roundClosed,
             status,
             outcome,
             query,
@@ -521,7 +519,7 @@ public abstract class CandidateListReadContractTests
         int ScreenedOutCount);
 }
 
-public sealed class EfCandidateListReadContractTests : CandidateListReadContractTests
+public sealed class SqliteCandidateListReadContractTests : CandidateListReadContractTests
 {
     protected override Task<CandidateListReadHarness> CreateHarnessAsync() =>
         Task.FromResult<CandidateListReadHarness>(new SqliteCandidateListReadHarness());
@@ -533,36 +531,6 @@ public sealed class PostgresCandidateListReadContractTests(
 {
     protected override Task<CandidateListReadHarness> CreateHarnessAsync() =>
         fixture.CreateHarnessAsync();
-
-    [Fact]
-    public async Task US_17_postgres_candidate_list_read_resolves_cv_link_from_camel_case_layout_jsonb()
-    {
-        await using var harness = await CreateHarnessAsync();
-        var seed = await CandidateListContractData.CreateWithCvLinkAsync(harness.DbContext);
-        var candidate = CandidateListContractData.AddFormCandidate(
-            harness.DbContext,
-            seed,
-            1,
-            ["Timestamp", "Linked Applicant", "linked@example.com", "https://drive.example.com/cv"]);
-        await harness.DbContext.SaveChangesAsync(CancellationToken.None);
-
-        var postgresContext = (AppDbContext)harness.DbContext;
-        var camelCaseColumns =
-            """[{"ordinal":1,"role":"name"},{"ordinal":2,"role":"contactemail"},{"ordinal":3,"role":"cvlink"}]""";
-        await postgresContext.Database.ExecuteSqlAsync(
-            $"""
-            UPDATE form_layout
-            SET columns = CAST({camelCaseColumns} AS jsonb)
-            WHERE vacancy_id = {seed.Vacancy.Id}
-            """);
-
-        var result = await harness.Reader.ReadAsync(
-            Request(seed.Round.Id),
-            CancellationToken.None);
-
-        result.Rows.Single(row => row.Id == candidate.Id).CvLink
-            .ShouldBe("https://drive.example.com/cv");
-    }
 }
 
 public abstract class CandidateListReadHarness : IAsyncDisposable
@@ -578,9 +546,7 @@ internal sealed class SqliteCandidateListReadHarness : CandidateListReadHarness
     private readonly TestDbContext dbContext = new();
 
     public override IApplicationDbContext DbContext => dbContext;
-    public override ICandidateListReader Reader => reader;
-
-    private EfCandidateListReader reader => new(dbContext);
+    public override ICandidateListReader Reader => new CandidateListReader(dbContext);
 
     public override async ValueTask DisposeAsync() => await dbContext.DisposeAsync();
 }
@@ -620,9 +586,7 @@ internal sealed class PostgresCandidateListReadHarness(AppDbContext dbContext)
     : CandidateListReadHarness
 {
     public override IApplicationDbContext DbContext => dbContext;
-    public override ICandidateListReader Reader => reader;
-
-    private PostgresCandidateListReader reader => new(dbContext);
+    public override ICandidateListReader Reader => new CandidateListReader(dbContext);
 
     public override async ValueTask DisposeAsync() => await dbContext.DisposeAsync();
 }
@@ -720,6 +684,8 @@ internal static class CandidateListContractData
             isResubmitted: false);
         responseResult.IsSuccess.ShouldBeTrue();
         candidate.PrefillDetailsFromLayout(seed.Layout);
+        candidate.RefreshCvLink(seed.Layout);
+        candidate.RefreshScreening(seed.Layout, seed.RuleSet);
         dbContext.Candidates.Add(candidate);
         return candidate;
     }

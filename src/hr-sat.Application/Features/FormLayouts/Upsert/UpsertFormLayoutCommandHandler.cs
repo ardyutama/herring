@@ -39,11 +39,13 @@ internal sealed class UpsertFormLayoutCommandHandler(IApplicationDbContext dbCon
                         .Where(candidate =>
                             candidate.IntakeRoundId == vacancy.ActiveRound.Id &&
                             candidate.IntakeSource == CandidateIntakeSource.Form)
-                        .Include(candidate => candidate.FormResponses)
+                        .Include(candidate => candidate.FormResponses.Where(response => response.IsCurrent))
                         .ToListAsync(cancellationToken);
                     foreach (var candidate in candidates)
                     {
                         var prefillResult = candidate.PrefillDetailsFromLayout(result.Value);
+                        candidate.RefreshCvLink(result.Value);
+                        candidate.RefreshScreening(result.Value, vacancy.ScreeningRuleSet);
                         if (prefillResult.Updated)
                         {
                             candidatesUpdated++;

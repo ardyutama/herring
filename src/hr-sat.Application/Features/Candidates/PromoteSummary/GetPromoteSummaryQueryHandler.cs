@@ -2,7 +2,6 @@ using hr_sat.Application.Abstractions.Data;
 using hr_sat.Application.Abstractions.Messaging;
 using hr_sat.Application.Features.Candidates.List;
 using hr_sat.Application.Features.Candidates.Shared;
-using hr_sat.Application.Features.Shared;
 using hr_sat.Domain;
 using hr_sat.Domain.Candidates;
 using hr_sat.Domain.IntakeRounds;
@@ -54,8 +53,7 @@ internal sealed class GetPromoteSummaryQueryHandler(IApplicationDbContext dbCont
                 IntakeRoundErrors.NotClosed(query.SourceRoundId));
         }
 
-        var context = ScreeningContext.Frozen;
-        var candidates = await dbContext.Candidates
+        var rows = await dbContext.Candidates
             .AsNoTracking()
             .Where(candidate =>
                 candidate.IntakeRoundId == query.SourceRoundId &&
@@ -63,15 +61,53 @@ internal sealed class GetPromoteSummaryQueryHandler(IApplicationDbContext dbCont
                 (candidate.ReviewStatus == CandidateReviewStatus.New ||
                  candidate.ReviewStatus == CandidateReviewStatus.Flagged ||
                  candidate.ReviewStatus == CandidateReviewStatus.Shortlisted))
-            .Include(candidate => candidate.FormResponses)
-            .Include(candidate => candidate.CvDocuments)
             .OrderBy(candidate => candidate.SourceSentAt == null)
             .ThenBy(candidate => candidate.SourceSentAt)
             .ThenBy(candidate => candidate.Id)
+            .Select(candidate => new
+            {
+                candidate.Id,
+                candidate.FullName,
+                candidate.ContactEmail,
+                candidate.Notes,
+                candidate.ReviewStatus,
+                candidate.HireOutcome,
+                candidate.SourceSenderName,
+                candidate.SourceSenderEmail,
+                candidate.SourceSubject,
+                candidate.ReceivedAt,
+                CvDocumentCount = candidate.CvDocuments.Count,
+                candidate.IntakeSource,
+                candidate.IsResubmitted,
+                candidate.CvLink,
+                candidate.ScreenedOut,
+                candidate.ScreeningVerdict
+            })
             .ToListAsync(cancellationToken);
 
-        var items = candidates
-            .Select(candidate => CandidateSummaryMapper.Map(candidate, context))
+        var items = rows
+            .Select(row =>
+            {
+                var firedRules = row.ScreenedOut ? row.ScreeningVerdict ?? [] : [];
+                var screening = CandidateScreeningResponse.From(row.ScreenedOut, firedRules);
+                return new CandidateSummaryResponse(
+                    row.Id,
+                    row.FullName,
+                    row.ContactEmail,
+                    row.Notes,
+                    row.ReviewStatus.ToString().ToLowerInvariant(),
+                    row.HireOutcome.ToString().ToLowerInvariant(),
+                    row.SourceSenderName,
+                    row.SourceSenderEmail,
+                    row.SourceSubject,
+                    row.ReceivedAt,
+                    row.CvDocumentCount,
+                    row.IntakeSource.ToString().ToLowerInvariant(),
+                    row.IsResubmitted,
+                    row.CvLink,
+                    screening.ScreenedOut,
+                    screening.FiredRules);
+            })
             .ToArray();
 
         return Result<IReadOnlyList<CandidateSummaryResponse>>.Success(items);

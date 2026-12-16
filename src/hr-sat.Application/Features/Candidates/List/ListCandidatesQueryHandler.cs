@@ -28,12 +28,12 @@ internal sealed class ListCandidatesQueryHandler(
                 CandidateErrors.NotFound(query.VacancyId));
         }
 
-        var round = await dbContext.IntakeRounds
+        var roundExists = await dbContext.IntakeRounds
             .AsNoTracking()
-            .Where(item => item.Id == query.RoundId && item.VacancyId == query.VacancyId)
-            .Select(item => new { item.Id, item.ClosedAt })
-            .SingleOrDefaultAsync(cancellationToken);
-        if (round is null)
+            .AnyAsync(
+                item => item.Id == query.RoundId && item.VacancyId == query.VacancyId,
+                cancellationToken);
+        if (!roundExists)
         {
             return Result<CandidateListResponse>.Failure(
                 IntakeRoundErrors.NotFound(query.RoundId));
@@ -47,7 +47,6 @@ internal sealed class ListCandidatesQueryHandler(
         var readResult = await candidateListReader.ReadAsync(
             new CandidateListReadRequest(
                 query.RoundId,
-                round.ClosedAt is not null,
                 query.Status,
                 query.Outcome,
                 query.Query,

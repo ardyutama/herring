@@ -307,6 +307,79 @@ public sealed class FormLayoutHandlerTests
         secondCandidate.ContactPhone.ShouldBe("typed phone");
     }
 
+    [Fact]
+    public async Task Handle_Should_RefreshActiveRoundCvLinkAndScreeningVerdictLabelsWithoutTouchingClosedRound()
+    {
+        await using var dbContext = new TestDbContext();
+        var vacancy = CandidateTestData.CreateVacancy();
+        dbContext.Vacancies.Add(vacancy);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        string[] headers = ["Timestamp", "Name", "Email", "Availability", "Portfolio"];
+        var initialLayout = FormLayout.Create(
+            vacancy.Id,
+            headers,
+            new FormLayoutDefinition([
+                new FormLayoutColumn(1, FormLayoutRole.Name, null),
+                new FormLayoutColumn(2, FormLayoutRole.ContactEmail, null),
+                new FormLayoutColumn(3, null, "Old Label")
+            ])).Value;
+        dbContext.FormLayouts.Add(initialLayout);
+        var ruleSet = ScreeningRuleSet.Create(
+            vacancy.Id,
+            initialLayout,
+            new ScreeningRuleDefinition([new ScreeningRule(3, ScreeningOperator.Equals, "no")])).Value;
+        dbContext.ScreeningRuleSets.Add(ruleSet);
+
+        var closedRound = vacancy.Rounds.Single();
+        var closedCandidate = AddFormCandidate(
+            vacancy,
+            closedRound,
+            initialLayout,
+            ["2026-09-16T10:00:00Z", "Closed", "closed@example.com", "No", "https://drive.example.com/closed"],
+            new DateTimeOffset(2026, 9, 16, 11, 0, 0, TimeSpan.Zero));
+        closedCandidate.RefreshCvLink(initialLayout);
+        closedCandidate.RefreshScreening(initialLayout, ruleSet);
+        dbContext.Candidates.Add(closedCandidate);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        vacancy.CloseRound(closedRound.Id, new DateTimeOffset(2026, 9, 17, 11, 0, 0, TimeSpan.Zero))
+            .IsSuccess.ShouldBeTrue();
+        var activeRound = vacancy.CreateRound("Wave 2").Value;
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var activeCandidate = AddFormCandidate(
+            vacancy,
+            activeRound,
+            initialLayout,
+            ["2026-09-18T10:00:00Z", "Active", "active@example.com", "No", "https://drive.example.com/active"],
+            new DateTimeOffset(2026, 9, 18, 11, 0, 0, TimeSpan.Zero));
+        activeCandidate.RefreshCvLink(initialLayout);
+        activeCandidate.RefreshScreening(initialLayout, ruleSet);
+        dbContext.Candidates.Add(activeCandidate);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var result = await new UpsertFormLayoutCommandHandler(dbContext).Handle(
+            new UpsertFormLayoutCommand(
+                vacancy.Id,
+                [
+                    new FormLayoutColumn(1, FormLayoutRole.Name, null),
+                    new FormLayoutColumn(2, FormLayoutRole.ContactEmail, null),
+                    new FormLayoutColumn(3, null, "Shift Ready"),
+                    new FormLayoutColumn(4, FormLayoutRole.CvLink, null)
+                ]),
+            CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+        var persistedClosed = await dbContext.Candidates.AsNoTracking().SingleAsync(c => c.Id == closedCandidate.Id);
+        var persistedActive = await dbContext.Candidates.AsNoTracking().SingleAsync(c => c.Id == activeCandidate.Id);
+
+        persistedClosed.CvLink.ShouldBeNull();
+        persistedClosed.FiredRules.ShouldHaveSingleItem().Display.ShouldBe("Old Label · equals \"no\"");
+        persistedActive.CvLink.ShouldBe("https://drive.example.com/active");
+        persistedActive.FiredRules.ShouldHaveSingleItem().Display.ShouldBe("Shift Ready · equals \"no\"");
+    }
+
     private static Candidate AddFormCandidate(
         Vacancy vacancy,
         IntakeRound round,

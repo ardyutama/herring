@@ -68,17 +68,7 @@ public sealed class Vacancy : Entity
         }
 
         var result = round!.Close(closedAt);
-        if (result.IsFailure)
-        {
-            return result;
-        }
-
-        foreach (var candidate in round.Candidates)
-        {
-            candidate.FreezeScreening(ScreeningContext.Of(_screeningRuleSet, _formLayout));
-        }
-
-        return Result.Success();
+        return result.IsFailure ? result : Result.Success();
     }
 
     public static Result<Vacancy> Create(
@@ -379,11 +369,9 @@ public sealed class Vacancy : Entity
             return roundResult;
         }
 
-        var firedRules = candidate.EvaluateScreening(
-            ScreeningContext.Of(_screeningRuleSet, _formLayout));
-        return firedRules.Count == 0
-            ? roundResult
-            : Result<IntakeRound>.Failure(CandidateErrors.ScreenedOut(candidate.Id, firedRules));
+        return candidate.ScreenedOut
+            ? Result<IntakeRound>.Failure(CandidateErrors.ScreenedOut(candidate.Id, candidate.FiredRules))
+            : roundResult;
     }
 
     public Result<IntakeRound> EnsureCanReviewCandidate(long roundId)
@@ -489,7 +477,9 @@ public sealed class Vacancy : Entity
             var promoteResult = candidate.PromoteTo(
                 activeRound!.Id,
                 sourceRound!.RoundNumber,
-                promotedAt);
+                promotedAt,
+                _formLayout,
+                _screeningRuleSet);
             if (promoteResult.IsFailure)
             {
                 return Result<IReadOnlyList<Candidate>>.Failure(promoteResult.Error);

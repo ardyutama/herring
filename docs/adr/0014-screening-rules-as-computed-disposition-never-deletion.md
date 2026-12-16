@@ -71,3 +71,14 @@ moment — consistent with ADR-0010, where settled review data *becomes* read-on
 closure. Rule evaluation itself is a pure domain function on the rule set (unit-tested
 without EF); the jsonb translation for the paged list lives in Infrastructure. Vacancy
 Progress now excludes the screened-out ([CONTEXT.md](../../CONTEXT.md) amended).
+
+**Amendment (2026-12-16):** disposition remains computed by `ScreeningRuleSet` and never
+deletes rows, but active-round writes now materialize `screened_out`, `screening_verdict`,
+`cv_link`, and `received_at` directly onto `candidate` inside the vacancy write lock
+(form import, resubmission, layout edit, header-drift confirmation, rule edit, and
+promotion). Round closure no longer re-evaluates or re-writes candidates because active
+rows already hold their current verdict; subsequent edits never touch closed rounds. Read
+paths query the stored columns through EF Core LINQ, retiring the raw PostgreSQL JSONB
+re-implementation and eliminating SQL-vs-C# whitespace divergence (`btrim` vs
+`string.IsNullOrWhiteSpace`). Live evaluation remains only in screening-rule preview
+against a prospective rule set.

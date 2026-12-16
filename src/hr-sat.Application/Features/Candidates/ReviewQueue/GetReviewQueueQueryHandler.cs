@@ -27,12 +27,12 @@ internal sealed class GetReviewQueueQueryHandler(
                 VacancyErrors.NotFound(query.VacancyId));
         }
 
-        var round = await dbContext.IntakeRounds
+        var roundExists = await dbContext.IntakeRounds
             .AsNoTracking()
-            .Where(item => item.Id == query.RoundId && item.VacancyId == query.VacancyId)
-            .Select(item => new { item.ClosedAt })
-            .SingleOrDefaultAsync(cancellationToken);
-        if (round is null)
+            .AnyAsync(
+                item => item.Id == query.RoundId && item.VacancyId == query.VacancyId,
+                cancellationToken);
+        if (!roundExists)
         {
             return Result<IReadOnlyList<CandidateSummaryResponse>>.Failure(
                 IntakeRoundErrors.NotFound(query.RoundId));
@@ -42,13 +42,9 @@ internal sealed class GetReviewQueueQueryHandler(
             query.Screened,
             "all",
             StringComparison.OrdinalIgnoreCase);
-        // Unpaged expressed as a single MaxValue page: the queue mirrors the list's
-        // filters but returns every match. The reader still runs its counts queries —
-        // the accepted cost until ADR-0016's batching follow-up.
         var readResult = await candidateListReader.ReadAsync(
             new CandidateListReadRequest(
                 query.RoundId,
-                round.ClosedAt is not null,
                 query.Status,
                 query.Outcome,
                 query.Query,

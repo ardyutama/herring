@@ -14,29 +14,21 @@ public sealed class CandidateSummaryMapperTests
         new(2026, 9, 12, 9, 58, 0, TimeSpan.Zero);
 
     [Fact]
-    public void Map_Should_ResolveTheFormIdentityReceivedAtAndCvLink_WhenContextIsLive()
+    public void Map_Should_ReadMaterializedFormReceivedAtCvLinkAndScreening()
     {
+        var layout = CreateCvLinkLayout();
+        var ruleSet = CreateRuleSet(layout);
         var candidate = CreateFormCandidate("  https://drive.example.com/cv  ");
+        candidate.RefreshCvLink(layout);
+        candidate.RefreshScreening(layout, ruleSet);
 
-        var summary = CandidateSummaryMapper.Map(candidate, LiveContext());
+        var summary = CandidateSummaryMapper.Map(candidate);
 
         summary.IntakeSource.ShouldBe("form");
         summary.SourceSentAt.ShouldBe(ParsedTimestamp);
         summary.CvLink.ShouldBe("https://drive.example.com/cv");
-    }
-
-    [Fact]
-    public void Map_Should_CoalesceReceivedAtButLoseTheCvLink_WhenContextIsFrozen()
-    {
-        var candidate = CreateFormCandidate("https://drive.example.com/cv");
-
-        // A frozen context carries no layout, so the CV link cannot resolve; the
-        // coalesced received moment is layout-independent and survives.
-        var summary = CandidateSummaryMapper.Map(candidate, ScreeningContext.Frozen);
-
-        summary.SourceSentAt.ShouldBe(ParsedTimestamp);
-        summary.CvLink.ShouldBeNull();
         summary.ScreenedOut.ShouldBeFalse();
+        summary.FiredRules.ShouldBeEmpty();
     }
 
     [Fact]
@@ -44,22 +36,22 @@ public sealed class CandidateSummaryMapperTests
     {
         var candidate = CandidateTestData.CreateCandidate(1);
 
-        var summary = CandidateSummaryMapper.Map(candidate, LiveContext());
+        var summary = CandidateSummaryMapper.Map(candidate);
 
         summary.IntakeSource.ShouldBe("email");
         summary.SourceSentAt.ShouldBe(new DateTimeOffset(2026, 8, 20, 10, 0, 0, TimeSpan.Zero));
         summary.CvLink.ShouldBeNull();
+        summary.ScreenedOut.ShouldBeFalse();
     }
 
-    private static ScreeningContext LiveContext()
+    private static ScreeningRuleSet CreateRuleSet(FormLayout layout)
     {
-        var layout = CreateCvLinkLayout();
         var ruleSetResult = ScreeningRuleSet.Create(
             1,
             layout,
             new ScreeningRuleDefinition([]));
         ruleSetResult.IsSuccess.ShouldBeTrue();
-        return ScreeningContext.Live(ruleSetResult.Value, layout);
+        return ruleSetResult.Value;
     }
 
     private static FormLayout CreateCvLinkLayout()

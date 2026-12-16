@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -375,6 +376,49 @@ public sealed class ScreeningRuleIntegrationTests(ApiFactory factory) : IClassFi
         Assert.Equal(1, filteredPage.Counts.Status.Flagged);
         Assert.Equal(100, filteredPage.Counts.Outcome.Any);
         Assert.Equal(1, filteredPage.Counts.ScreenedOut);
+    }
+
+    [Fact]
+    public async Task Five_thousand_row_import_rule_upsert_and_paged_list_meet_spec_targets()
+    {
+        using var client = factory.CreateClient();
+        var (vacancyLocation, roundId) = await CreateConfiguredVacancyAsync(client);
+
+        var baseTime = new DateTimeOffset(2026, 9, 1, 0, 0, 0, TimeSpan.Zero);
+        var rows = Enumerable.Range(1, 5000)
+            .Select(index => CsvRow(
+                baseTime.AddMinutes(index).ToString("O"),
+                $"Operator {index}",
+                $"operator{index}@example.com",
+                index % 5 == 0 ? "No" : "Yes"))
+            .ToArray();
+        var csv = Csv(rows);
+
+        var importWatch = Stopwatch.StartNew();
+        using var import = await ImportFormAsync(client, vacancyLocation, roundId, csv);
+        importWatch.Stop();
+        Assert.Equal(HttpStatusCode.OK, import.StatusCode);
+        Assert.True(
+            importWatch.Elapsed < TimeSpan.FromSeconds(10),
+            $"5,000-row import took {importWatch.ElapsedMilliseconds} ms (target < 10,000 ms).");
+
+        await UpsertRulesAsync(client, vacancyLocation, (3, "equals", "no"));
+
+        var warmupPage = await GetPageAsync(client, vacancyLocation, roundId);
+        Assert.Equal(100, warmupPage.Items.Count);
+
+        var listWatch = Stopwatch.StartNew();
+        var page = await GetPageAsync(client, vacancyLocation, roundId);
+        listWatch.Stop();
+
+        Assert.Equal(4000, page.Total);
+        Assert.Equal(4000, page.FilteredTotal);
+        Assert.Equal(100, page.Items.Count);
+        Assert.Equal(1000, page.Counts.ScreenedOut);
+        Assert.DoesNotContain(page.Items, candidate => candidate.ScreenedOut);
+        Assert.True(
+            listWatch.Elapsed < TimeSpan.FromMilliseconds(300),
+            $"Paged candidate list took {listWatch.ElapsedMilliseconds} ms (target < 300 ms).");
     }
 
     [Fact]

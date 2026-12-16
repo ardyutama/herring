@@ -28,6 +28,7 @@ public sealed class Candidate : Entity
         SourceSubject = importData.SourceSubject;
         SourceBodyText = importData.SourceBodyText;
         SourceSentAt = importData.SourceSentAt;
+        ReceivedAt = importData.SourceSentAt;
         SourceOriginalFilename = importData.SourceOriginalFilename;
         SourceStorageKey = importData.SourceStorageKey;
         SourceSizeBytes = importData.SourceSizeBytes;
@@ -55,6 +56,10 @@ public sealed class Candidate : Entity
     public CandidateExtractionStatus ExtractionStatus { get; private set; }
     public bool ScreenedOut { get; private set; }
     public IReadOnlyList<ScreeningRuleMatch>? ScreeningVerdict { get; private set; }
+    public IReadOnlyList<ScreeningRuleMatch> FiredRules =>
+        ScreenedOut ? ScreeningVerdict ?? [] : [];
+    public DateTimeOffset? ReceivedAt { get; private set; }
+    public string? CvLink { get; private set; }
     public string? FullName { get; private set; }
     public string? ContactEmail { get; private set; }
     public string? ContactPhone { get; private set; }
@@ -249,7 +254,12 @@ public sealed class Candidate : Entity
     internal bool CanBePromoted =>
         CandidatePromotionRules.CanBePromoted(ReviewStatus, HireOutcome);
 
-    internal Result PromoteTo(long targetRoundId, int sourceRoundNumber, DateTimeOffset promotedAt)
+    internal Result PromoteTo(
+        long targetRoundId,
+        int sourceRoundNumber,
+        DateTimeOffset promotedAt,
+        FormLayout? layout = null,
+        ScreeningRuleSet? ruleSet = null)
     {
         if (!CanBePromoted)
         {
@@ -271,48 +281,65 @@ public sealed class Candidate : Entity
         IntakeRoundId = targetRoundId;
         PromotedFromRoundNumber = sourceRoundNumber;
         PromotedAt = promotedAt;
-        ScreenedOut = false;
-        ScreeningVerdict = null;
+        RefreshCvLink(layout);
+        RefreshScreening(layout, ruleSet);
         return Result.Success();
     }
 
-    internal void FreezeScreening(ScreeningContext context)
+    internal bool RefreshCvLink(FormLayout? layout)
     {
-        ArgumentNullException.ThrowIfNull(context);
-        if (context.Kind is ScreeningContextKind.Frozen)
+        string? nextCvLink = null;
+        if (IntakeSource == CandidateIntakeSource.Form && layout is not null)
         {
-            throw new ArgumentException(
-                "Screening cannot be frozen from a frozen context.",
-                nameof(context));
+            var currentResponse = _formResponses.SingleOrDefault(response => response.IsCurrent);
+            var value = currentResponse is null
+                ? null
+                : ReadCell(currentResponse.Cells, layout.GetColumnOrdinal(FormLayoutRole.CvLink));
+            nextCvLink = NormalizeCvLink(value);
         }
 
-        var firedRules = EvaluateScreening(context);
-        ScreenedOut = firedRules.Count > 0;
-        ScreeningVerdict = firedRules;
+        if (string.Equals(CvLink, nextCvLink, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        CvLink = nextCvLink;
+        return true;
     }
 
-    internal IReadOnlyList<ScreeningRuleMatch> EvaluateScreening(ScreeningContext context)
+    internal bool RefreshScreening(FormLayout? layout, ScreeningRuleSet? ruleSet)
     {
-        ArgumentNullException.ThrowIfNull(context);
-        if (IntakeSource != CandidateIntakeSource.Form)
+        if (IntakeSource != CandidateIntakeSource.Form ||
+            layout is null ||
+            ruleSet is null ||
+            ruleSet.Rules.Count == 0)
         {
-            return [];
-        }
-
-        if (context.Kind is ScreeningContextKind.Frozen)
-        {
-            return ScreenedOut ? ScreeningVerdict ?? [] : [];
-        }
-
-        if (context.Kind is not ScreeningContextKind.Live)
-        {
-            return [];
+            return ApplyScreening([]);
         }
 
         var currentResponse = _formResponses.SingleOrDefault(response => response.IsCurrent);
-        return currentResponse is null
-            ? []
-            : context.RuleSet!.EvaluateWithDisplay(currentResponse.Cells, context.Layout!);
+        if (currentResponse is null)
+        {
+            return ApplyScreening([]);
+        }
+
+        return ApplyScreening(ruleSet.EvaluateWithDisplay(currentResponse.Cells, layout));
+    }
+
+    internal bool ApplyScreening(IReadOnlyList<ScreeningRuleMatch> firedRules)
+    {
+        ArgumentNullException.ThrowIfNull(firedRules);
+
+        var nextScreenedOut = IntakeSource == CandidateIntakeSource.Form && firedRules.Count > 0;
+        var nextVerdict = nextScreenedOut ? firedRules : null;
+        if (ScreenedOut == nextScreenedOut && VerdictsEqual(ScreeningVerdict, nextVerdict))
+        {
+            return false;
+        }
+
+        ScreenedOut = nextScreenedOut;
+        ScreeningVerdict = nextVerdict;
+        return true;
     }
 
     internal Result SetRequirementReview(long vacancyRequirementId, bool confirmed)
@@ -398,36 +425,9 @@ public sealed class Candidate : Entity
 
         currentResponse?.MarkPrior();
         _formResponses.Add(responseResult.Value);
+        ReceivedAt = responseResult.Value.FormTimestampParsed;
         IsResubmitted |= isResubmitted;
         return responseResult.Value;
-    }
-
-    /// <summary>
-    /// The candidate's received moment: the source email's sent date, or the current
-    /// Form Response's parsed timestamp for form-sourced candidates. Null when neither
-    /// exists; the candidate list displays and sorts on this.
-    /// </summary>
-    public DateTimeOffset? ReceivedAt =>
-        SourceSentAt ?? _formResponses.SingleOrDefault(response => response.IsCurrent)?.FormTimestampParsed;
-
-    /// <summary>
-    /// The form-sourced candidate's CV link, read from the current Form Response through
-    /// the layout's CV Link ordinal. Null for email candidates, when no layout/role is
-    /// bound, or when the cell is empty or not an absolute http(s) URL — never throws on
-    /// a short row.
-    /// </summary>
-    public string? CvLink(FormLayout? layout)
-    {
-        if (IntakeSource != CandidateIntakeSource.Form || layout is null)
-        {
-            return null;
-        }
-
-        var currentResponse = _formResponses.SingleOrDefault(response => response.IsCurrent);
-        var value = currentResponse is null
-            ? null
-            : ReadCell(currentResponse.Cells, layout.GetColumnOrdinal(FormLayoutRole.CvLink));
-        return NormalizeCvLink(value);
     }
 
     public static string? NormalizeCvLink(string? value)
@@ -465,4 +465,29 @@ public sealed class Candidate : Entity
         ordinal.HasValue && ordinal.Value < cells.Count
             ? cells[ordinal.Value]
             : null;
+
+    private static bool VerdictsEqual(
+        IReadOnlyList<ScreeningRuleMatch>? left,
+        IReadOnlyList<ScreeningRuleMatch>? right)
+    {
+        if (ReferenceEquals(left, right))
+        {
+            return true;
+        }
+
+        if (left is null || right is null || left.Count != right.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < left.Count; i++)
+        {
+            if (left[i] != right[i])
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 }

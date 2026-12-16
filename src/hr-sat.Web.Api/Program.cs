@@ -34,7 +34,6 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
 builder.Services.AddScoped<IApplicationDbContext>(
     services => services.GetRequiredService<AppDbContext>());
-builder.Services.AddScoped<ICandidateListReader, PostgresCandidateListReader>();
 builder.Services.Configure<PrivateFileStorageOptions>(
     builder.Configuration.GetSection(PrivateFileStorageOptions.SectionName));
 builder.Services.AddSingleton<IPrivateFileStorage, PrivateFileStorage>();

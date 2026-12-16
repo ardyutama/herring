@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-09-19, grill-with-docs session; design only, implementation follows)
+Amended (2026-12-16; originally accepted 2026-09-19)
 
 ## Context
 
@@ -89,3 +89,15 @@ DI churn).
   `CandidateListReadRow`) maps two different source shapes with screening pre-computed
   behind the seam — per-adapter mapping costs the characterization suite already polices,
   not an earnable shared module.
+
+  **Amendment (2026-12-16):** following the ADR-0014 write-time materialization amendment,
+  `candidate` now stores `screened_out`, `screening_verdict`, `cv_link`, and `received_at`
+  for both active and closed rounds. The dual SQL/LINQ screening adapters are retired:
+  `PostgresCandidateListReader` (565 lines of raw SQL) and the test-only
+  `EfCandidateListReader` are deleted in favor of a single EF Core LINQ
+  `CandidateListReader` in Application over `IApplicationDbContext`. The mandatory
+  `ICandidateListReader` seam, row-shaped `CandidateListReadRow` contract, and shared
+  `CandidateListReadContractTests` characterization suite remain, now running the single
+  reader against both SQLite (`TestDbContext`) and Testcontainers PostgreSQL 18.
+  `CandidateListReadRequest` drops `RoundClosed` because active and closed rounds read the
+  same materialized columns.

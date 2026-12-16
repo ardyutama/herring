@@ -46,9 +46,6 @@ internal static class RoundWrite
                     .Where(candidate => candidate.Id == candidateId &&
                         candidate.IntakeRoundId == roundId)
                     .LoadAsync(cancellationToken);
-                await dbContext.CandidateFormResponses
-                    .Where(response => response.CandidateId == candidateId)
-                    .LoadAsync(cancellationToken);
                 await dbContext.CandidateRequirementReviews
                     .Where(review => review.CandidateId == candidateId)
                     .LoadAsync(cancellationToken);

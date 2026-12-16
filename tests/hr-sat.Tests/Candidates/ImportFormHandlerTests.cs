@@ -748,6 +748,70 @@ public sealed class ImportFormHandlerTests
         candidates.ShouldAllBe(item => item.FormResponses.Single().IdentityKey == null);
     }
 
+    [Fact]
+    public async Task Handle_Should_RefreshMaterializedColumnsOnResubmissionAndDriftConfirm()
+    {
+        await using var dbContext = new TestDbContext();
+        var vacancy = await AddVacancyWithLayoutAsync(
+            dbContext,
+            ["Timestamp", "Name", "Email", "Shift Willingness", "CV Link"],
+            [
+                new FormLayoutColumn(1, FormLayoutRole.Name, null),
+                new FormLayoutColumn(2, FormLayoutRole.ContactEmail, null),
+                new FormLayoutColumn(3, null, null),
+                new FormLayoutColumn(4, FormLayoutRole.CvLink, null)
+            ]);
+        var layout = await dbContext.FormLayouts.SingleAsync();
+        var ruleSet = ScreeningRuleSet.Create(
+            vacancy.Id,
+            layout,
+            new ScreeningRuleDefinition([new ScreeningRule(3, ScreeningOperator.Equals, "no")])).Value;
+        dbContext.ScreeningRuleSets.Add(ruleSet);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var firstImport = await ImportAsync(
+            dbContext,
+            vacancy,
+            FormCsvWithHeaders(
+                ["Timestamp", "Name", "Email", "Shift Willingness", "CV Link"],
+                "\"2026-09-16T10:00:00Z\",\"Alice\",\"alice@example.com\",\"No\",\"https://drive.example.com/v1\"",
+                "\"2026-09-16T10:05:00Z\",\"Bob\",\"bob@example.com\",\"No\",\"https://drive.example.com/bob\""),
+            new DateTimeOffset(2026, 9, 16, 11, 0, 0, TimeSpan.Zero));
+        firstImport.Created.ShouldBe(2);
+
+        var aliceV1 = await dbContext.Candidates.AsNoTracking().SingleAsync(c => c.ContactEmail == "alice@example.com");
+        aliceV1.ReceivedAt.GetValueOrDefault().DateTime
+            .ShouldBe(new DateTime(2026, 9, 16, 10, 0, 0));
+        aliceV1.CvLink.ShouldBe("https://drive.example.com/v1");
+        aliceV1.ScreenedOut.ShouldBeTrue();
+        aliceV1.FiredRules.ShouldHaveSingleItem().Display.ShouldBe("Shift Willingness · equals \"no\"");
+
+        var driftHandler = CreateHandler(dbContext, new DateTimeOffset(2026, 9, 17, 12, 0, 0, TimeSpan.Zero));
+        await using var driftContent = new MemoryStream(Encoding.UTF8.GetBytes(
+            FormCsvWithHeaders(
+                ["Timestamp", "Name", "Email", "Any Shift Ready", "CV Link"],
+                "\"2026-09-17T09:00:00Z\",\"Alice\",\"alice@example.com\",\"Yes\",\"https://drive.example.com/v2\"")));
+        var driftResult = await driftHandler.Handle(
+            new ImportFormCommand(
+                vacancy.Id,
+                vacancy.Rounds.Single().Id,
+                new ImportFormFile("responses.csv", "text/csv", driftContent.Length, driftContent),
+                ConfirmDrift: true),
+            CancellationToken.None);
+
+        driftResult.IsSuccess.ShouldBeTrue();
+        var aliceV2 = await dbContext.Candidates.AsNoTracking().SingleAsync(c => c.ContactEmail == "alice@example.com");
+        var bobAfterDrift = await dbContext.Candidates.AsNoTracking().SingleAsync(c => c.ContactEmail == "bob@example.com");
+
+        aliceV2.ReceivedAt.GetValueOrDefault().DateTime
+            .ShouldBe(new DateTime(2026, 9, 17, 9, 0, 0));
+        aliceV2.CvLink.ShouldBe("https://drive.example.com/v2");
+        aliceV2.ScreenedOut.ShouldBeFalse();
+        aliceV2.FiredRules.ShouldBeEmpty();
+        bobAfterDrift.ScreenedOut.ShouldBeTrue();
+        bobAfterDrift.FiredRules.ShouldHaveSingleItem().Display.ShouldBe("Any Shift Ready · equals \"no\"");
+    }
+
     private static ImportFormCommandHandler CreateHandler(
         TestDbContext dbContext,
         DateTimeOffset importedAt) =>
