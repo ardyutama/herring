@@ -87,6 +87,13 @@ internal static partial class FormCsvParser
             throw new FormCsvParseException("The CSV must contain a header row.");
         }
 
+        EnsureNoNulCharacters(header, rowPosition: 1);
+        if (header.Length < 2)
+        {
+            throw new FormCsvParseException(
+                "The CSV must contain at least 2 comma-separated columns. If exported from Excel, save as a comma-separated Google Forms CSV.");
+        }
+
         var rawRows = new List<(int RowPosition, string[] Cells)>();
         var rowPosition = 1;
         try
@@ -96,6 +103,7 @@ internal static partial class FormCsvParser
                 cancellationToken.ThrowIfCancellationRequested();
                 rowPosition++;
                 var cells = parser.Record ?? Array.Empty<string>();
+                EnsureNoNulCharacters(cells, rowPosition);
                 if (cells.Length != header.Length)
                 {
                     throw new FormCsvParseException(
@@ -132,6 +140,18 @@ internal static partial class FormCsvParser
             .ToList();
 
         return new ParsedFormCsv(header, rows);
+    }
+
+    private static void EnsureNoNulCharacters(string[] cells, int rowPosition)
+    {
+        foreach (var cell in cells)
+        {
+            if (cell.Contains('\0'))
+            {
+                throw new FormCsvParseException(
+                    $"CSV row {rowPosition} contains an unsupported NUL character.");
+            }
+        }
     }
 
     private static NumericDateOrder DetectDateOrder(

@@ -687,6 +687,43 @@ public sealed class ImportFormHandlerTests
         (await dbContext.Candidates.CountAsync()).ShouldBe(0);
     }
 
+    [Theory]
+    [InlineData("Timestamp,Na\0me,Email\r\n\"2026-09-16T10:00:00Z\",\"Alice\",\"alice@example.com\"\r\n", "row 1")]
+    [InlineData("Timestamp,Name,Email\r\n\"2026-09-16T10:00:00Z\",\"Ali\0ce\",\"alice@example.com\"\r\n", "row 2")]
+    public async Task Handle_Should_ReturnValidationError_WhenCsvContainsNulByte(
+        string csv,
+        string expectedRow)
+    {
+        await using var dbContext = new TestDbContext();
+        var vacancy = await AddVacancyAsync(dbContext);
+
+        var result = await HandleRawAsync(dbContext, vacancy, csv, DateTimeOffset.UtcNow);
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error.ShouldBeOfType<ValidationError>()
+            .Errors["file"]
+            .ShouldContain(message =>
+                message.Contains(expectedRow, StringComparison.OrdinalIgnoreCase) &&
+                message.Contains("NUL", StringComparison.OrdinalIgnoreCase));
+        (await dbContext.Candidates.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Handle_Should_ReturnValidationError_WhenCsvHasOnlyOneColumn()
+    {
+        await using var dbContext = new TestDbContext();
+        var vacancy = await AddVacancyAsync(dbContext);
+        var semicolonCsv = "Timestamp;Name;Email\r\n2026-09-16T10:00:00Z;Alice;alice@example.com\r\n";
+
+        var result = await HandleRawAsync(dbContext, vacancy, semicolonCsv, DateTimeOffset.UtcNow);
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error.ShouldBeOfType<ValidationError>()
+            .Errors["file"]
+            .ShouldContain(message => message.Contains("comma-separated", StringComparison.OrdinalIgnoreCase));
+        (await dbContext.Candidates.CountAsync()).ShouldBe(0);
+    }
+
     [Fact]
     public async Task Handle_Should_ParseIndonesianDayFirstAndDotTimeTimestampsConsistentlyAcrossFile()
     {
