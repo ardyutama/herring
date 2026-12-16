@@ -720,6 +720,116 @@ describe('useImportConsole · candidate import and Form Layout', () => {
     wrapper.unmount()
   })
 
+  it('domain: Header Drift labels an unpicked screened column accurately and warns when missing without blocking Confirm', async () => {
+    const confirmDriftValues: (FormDataEntryValue | null)[] = []
+    stubFetch(
+      () => jsonResponse(formLayoutDto()),
+      (url, init) => {
+        if (init?.method === 'POST' && url.endsWith('/candidates/import-form')) {
+          const form = init.body as FormData
+          confirmDriftValues.push(form.get('confirmDrift'))
+          if (form.get('confirmDrift') !== 'true') {
+            return Promise.resolve(
+              jsonResponse(
+                {
+                  title: 'Candidates.FormHeaderDrift',
+                  detail: 'The uploaded form headers differ from the saved Form Layout.',
+                  headers: ['Timestamp', 'Nama Lengkap', 'Email aktif', 'Pengalaman kerja'],
+                  changes: [
+                    {
+                      ordinal: 4,
+                      was: 'Bersedia shift malam',
+                      now: 'column no longer present',
+                      usedByScreeningRule: true,
+                    },
+                  ],
+                },
+                409,
+              ),
+            )
+          }
+          return Promise.resolve(
+            jsonResponse({
+              rowsRead: 1,
+              created: 1,
+              updated: 0,
+              skippedOutdated: 0,
+              priorApplications: 0,
+            }),
+          )
+        }
+        return undefined
+      },
+    )
+
+    const wrapper = mountConsole()
+    await flushPromises()
+
+    await openImportDialog(wrapper)
+    await dropFiles([new File(['Timestamp,Nama'], 'responses.csv', { type: 'text/csv' })])
+    await flushPromises()
+
+    expect(document.body.textContent).toContain('4 · used by screening rule')
+    expect(document.body.textContent).not.toContain('shown as form answer')
+    expect(document.body.textContent).toContain(
+      'A column used by a screening rule is no longer in this file. Confirming treats its cells as empty until you update the screening rules.',
+    )
+
+    const confirmButton = dialogButton('Confirm mapping & import')
+    expect(confirmButton?.disabled).toBe(false)
+    confirmButton?.click()
+    await flushPromises()
+
+    expect(confirmDriftValues).toEqual([null, 'true'])
+    expect(toastAdd).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Form import complete: 1 row read · 1 new' }),
+    )
+    wrapper.unmount()
+  })
+
+  it('domain: Header Drift blocks Confirm when a picked column is missing from the uploaded file', async () => {
+    stubFetch(
+      () => jsonResponse(formLayoutDto()),
+      (url, init) => {
+        if (init?.method === 'POST' && url.endsWith('/candidates/import-form')) {
+          return Promise.resolve(
+            jsonResponse(
+              {
+                title: 'Candidates.FormHeaderDrift',
+                detail: 'The uploaded form headers differ from the saved Form Layout.',
+                headers: ['Timestamp', 'Nama Lengkap', 'Email aktif'],
+                changes: [
+                  {
+                    ordinal: 3,
+                    was: 'Pengalaman kerja',
+                    now: 'column no longer present',
+                    usedByScreeningRule: false,
+                  },
+                ],
+              },
+              409,
+            ),
+          )
+        }
+        return undefined
+      },
+    )
+
+    const wrapper = mountConsole()
+    await flushPromises()
+
+    await openImportDialog(wrapper)
+    await dropFiles([new File(['Timestamp,Nama'], 'responses.csv', { type: 'text/csv' })])
+    await flushPromises()
+
+    expect(document.body.textContent).toContain('3 · shown as form answer')
+    expect(document.body.textContent).toContain(
+      'A picked column is no longer in this file — re-map the layout to continue.',
+    )
+    expect(dialogButton('Confirm mapping & import')?.disabled).toBe(true)
+    wrapper.unmount()
+  })
+
   it('domain: Form Layout edits save through PUT and the toast states the back-fill', async () => {
     let putBody: { columns?: unknown } | undefined
     stubFetch(

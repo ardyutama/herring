@@ -21,9 +21,22 @@ const emit = defineEmits<{
   cancel: []
 }>()
 
-// Decision: a picked ordinal the file no longer has can only be resolved by
-// re-mapping — Confirm stays blocked while any change is missing.
-const hasMissing = computed(() => props.changes.some((change) => change.missing))
+const hasMissingPicked = computed(() =>
+  props.changes.some((change) => change.missing && change.picked),
+)
+const hasMissingScreened = computed(() =>
+  props.changes.some((change) => change.missing && change.usedByScreeningRule),
+)
+
+const statusLine = computed(() => {
+  if (hasMissingPicked.value) {
+    return 'A picked column is no longer in this file — re-map the layout to continue.'
+  }
+  if (hasMissingScreened.value) {
+    return 'A column used by a screening rule is no longer in this file. Confirming treats its cells as empty until you update the screening rules.'
+  }
+  return 'Confirming keeps the mapping and labels and continues the import.'
+})
 
 const introLine = computed(() => {
   const count = props.changes.length
@@ -32,10 +45,17 @@ const introLine = computed(() => {
 })
 
 function bindingLine(change: FormHeaderChangeView): string {
-  const binding = change.role ? `bound to ${change.role}` : 'shown as form answer'
-  return change.label
-    ? `${change.ordinal} · ${binding} · label “${change.label}”`
-    : `${change.ordinal} · ${binding}`
+  const parts = [String(change.ordinal)]
+  if (change.picked) {
+    parts.push(change.role ? `bound to ${change.role}` : 'shown as form answer')
+  }
+  if (change.usedByScreeningRule) {
+    parts.push('used by screening rule')
+  }
+  if (change.label) {
+    parts.push(`label “${change.label}”`)
+  }
+  return parts.join(' · ')
 }
 </script>
 
@@ -95,11 +115,7 @@ function bindingLine(change: FormHeaderChangeView): string {
     <template #footer>
       <div class="flex w-full flex-col gap-3">
         <p class="text-sm text-muted" role="status">
-          {{
-            hasMissing
-              ? 'A picked column is no longer in this file — re-map the layout to continue.'
-              : 'Confirming keeps the mapping and labels and continues the import.'
-          }}
+          {{ statusLine }}
         </p>
         <div class="flex justify-end gap-2">
           <UButton
@@ -121,7 +137,7 @@ function bindingLine(change: FormHeaderChangeView): string {
           </UButton>
           <UButton
             color="primary"
-            :disabled="hasMissing"
+            :disabled="hasMissingPicked"
             :loading="props.busy"
             @click="emit('confirm')"
           >

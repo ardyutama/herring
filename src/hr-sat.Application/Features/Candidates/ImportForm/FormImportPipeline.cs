@@ -49,7 +49,8 @@ internal static class FormImportPipeline
                         parsedCsv.Headers));
             }
 
-            var changes = layout.DetectDrift(parsedCsv.Headers);
+            var screenedOrdinals = vacancy.ScreeningRuleSet?.Rules.Select(rule => rule.Ordinal);
+            var changes = layout.DetectDrift(parsedCsv.Headers, screenedOrdinals);
             if (changes.Count > 0 && !command.ConfirmDrift)
             {
                 return Result<ImportFormResponse>.Failure(

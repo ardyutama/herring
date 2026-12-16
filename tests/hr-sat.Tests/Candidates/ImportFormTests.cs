@@ -289,6 +289,50 @@ public sealed class ImportFormTests(ApiFactory factory) : IClassFixture<ApiFacto
     }
 
     [Fact]
+    public async Task Reuploading_changed_unpicked_screened_column_returns_drift_flagged_as_screened()
+    {
+        using var client = factory.CreateClient();
+        var (vacancyLocation, roundId) = await CreateVacancyAsync(client, configureLayout: false);
+
+        using var initialImport = await ImportFormAsync(
+            client,
+            vacancyLocation,
+            roundId,
+            CsvWithHeaders(
+                "Timestamp,Name,Email,Shift Willingness",
+                "\"2026-09-16T10:00:00Z\",\"Alice\",\"alice@example.com\",\"No\""),
+            layout: LayoutJson());
+        Assert.Equal(HttpStatusCode.OK, initialImport.StatusCode);
+
+        using var rulesResponse = await client.PutAsJsonAsync(
+            $"{vacancyLocation}/screening-rules",
+            new
+            {
+                rules = new[]
+                {
+                    new { ordinal = 3, @operator = "equals", value = "no" }
+                }
+            });
+        Assert.Equal(HttpStatusCode.OK, rulesResponse.StatusCode);
+
+        using var driftResponse = await ImportFormAsync(
+            client,
+            vacancyLocation,
+            roundId,
+            CsvWithHeaders(
+                "Timestamp,Name,Email,Night Shift Ready",
+                "\"2026-09-17T10:00:00Z\",\"Bob\",\"bob@example.com\",\"No\""));
+        Assert.Equal(HttpStatusCode.Conflict, driftResponse.StatusCode);
+        using var driftJson = JsonDocument.Parse(await driftResponse.Content.ReadAsStringAsync());
+        Assert.Equal("Candidates.FormHeaderDrift", driftJson.RootElement.GetProperty("title").GetString());
+        var change = Assert.Single(driftJson.RootElement.GetProperty("changes").EnumerateArray());
+        Assert.Equal(3, change.GetProperty("ordinal").GetInt32());
+        Assert.Equal("Shift Willingness", change.GetProperty("was").GetString());
+        Assert.Equal("Night Shift Ready", change.GetProperty("now").GetString());
+        Assert.True(change.GetProperty("usedByScreeningRule").GetBoolean());
+    }
+
+    [Fact]
     public async Task Importing_into_a_closed_round_returns_a_conflict_problem() // domain: a closed Intake Round is read-only
     {
         using var client = factory.CreateClient();

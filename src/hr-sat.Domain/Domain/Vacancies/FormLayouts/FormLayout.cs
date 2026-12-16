@@ -67,20 +67,32 @@ public sealed class FormLayout : Entity
     }
 
     public IReadOnlyList<FormLayoutHeaderChange> DetectDrift(
-        IReadOnlyList<string>? newHeaders)
+        IReadOnlyList<string>? newHeaders,
+        IEnumerable<int>? screenedOrdinals = null)
     {
         var headers = newHeaders ?? [];
+        var screenedSet = screenedOrdinals is null
+            ? new HashSet<int>()
+            : screenedOrdinals.Where(ordinal => ordinal >= 0).ToHashSet();
+
         return Columns
-            .OrderBy(column => column.Ordinal)
-            .Select(column =>
+            .Select(column => column.Ordinal)
+            .Concat(screenedSet)
+            .Distinct()
+            .OrderBy(ordinal => ordinal)
+            .Select(ordinal =>
             {
-                var now = column.Ordinal < headers.Count
-                    ? headers[column.Ordinal]
+                var was = ordinal < HeaderSnapshot.Length
+                    ? HeaderSnapshot[ordinal]
+                    : "column no longer present";
+                var now = ordinal < headers.Count
+                    ? headers[ordinal]
                     : "column no longer present";
                 return new FormLayoutHeaderChange(
-                    column.Ordinal,
-                    HeaderSnapshot[column.Ordinal],
-                    now);
+                    ordinal,
+                    was,
+                    now,
+                    screenedSet.Contains(ordinal));
             })
             .Where(change => !string.Equals(change.Was, change.Now, StringComparison.Ordinal))
             .ToArray();

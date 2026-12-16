@@ -5,19 +5,20 @@ export interface FormHeaderChangeDto {
   ordinal: number
   was: string
   now: string
+  usedByScreeningRule?: boolean
 }
 
-/** One Header Drift change enriched with the role and Column Label the ordinal carries. */
 export interface FormHeaderChangeView {
   ordinal: number
   was: string
   now: string
+  picked: boolean
   role: string | null
   label: string | null
+  usedByScreeningRule: boolean
   missing: boolean
 }
 
-/** Server sentinel: a drift change whose `now` is this value means the picked ordinal is gone from the file. */
 export const columnNoLongerPresent = 'column no longer present'
 
 export function describeHeaderChanges(
@@ -29,12 +30,15 @@ export function describeHeaderChanges(
     .sort((left, right) => left.ordinal - right.ordinal)
     .map((change) => {
       const column = columnByOrdinal.get(change.ordinal)
+      const picked = column !== undefined
       return {
         ordinal: change.ordinal,
         was: change.was,
         now: change.now,
+        picked,
         role: column?.role ? formLayoutRoleNames[column.role] : null,
         label: column?.label ?? null,
+        usedByScreeningRule: change.usedByScreeningRule ?? !picked,
         missing: change.now === columnNoLongerPresent,
       }
     })

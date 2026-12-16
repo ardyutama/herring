@@ -308,11 +308,18 @@ function isHeaderChange(value: unknown): value is FormHeaderChangeDto {
   if (typeof value !== 'object' || value === null) {
     return false
   }
-  const candidate = value as { ordinal?: unknown; was?: unknown; now?: unknown }
+  const candidate = value as {
+    ordinal?: unknown
+    was?: unknown
+    now?: unknown
+    usedByScreeningRule?: unknown
+  }
   return (
     typeof candidate.ordinal === 'number' &&
     typeof candidate.was === 'string' &&
-    typeof candidate.now === 'string'
+    typeof candidate.now === 'string' &&
+    (candidate.usedByScreeningRule === undefined ||
+      typeof candidate.usedByScreeningRule === 'boolean')
   )
 }
 

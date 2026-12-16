@@ -847,6 +847,100 @@ public sealed class ImportFormHandlerTests
         bobAfterDrift.FiredRules.ShouldHaveSingleItem().Display.ShouldBe("Any Shift Ready · equals \"no\"");
     }
 
+    [Fact]
+    public async Task Handle_Should_DetectDriftOnUnpickedScreenedColumn_AndAdoptSnapshotOnConfirm()
+    {
+        await using var dbContext = new TestDbContext();
+        var vacancy = await AddVacancyWithLayoutAsync(
+            dbContext,
+            ["Timestamp", "Name", "Email", "Shift Willingness"],
+            [
+                new FormLayoutColumn(1, FormLayoutRole.Name, null),
+                new FormLayoutColumn(2, FormLayoutRole.ContactEmail, null)
+            ]);
+        var layout = await dbContext.FormLayouts.SingleAsync();
+        var ruleSet = ScreeningRuleSet.Create(
+            vacancy.Id,
+            layout,
+            new ScreeningRuleDefinition([new ScreeningRule(3, ScreeningOperator.Equals, "no")])).Value;
+        dbContext.ScreeningRuleSets.Add(ruleSet);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var initialImport = await ImportAsync(
+            dbContext,
+            vacancy,
+            FormCsvWithHeaders(
+                ["Timestamp", "Name", "Email", "Shift Willingness"],
+                "\"2026-09-16T10:00:00Z\",\"Alice\",\"alice@example.com\",\"No\""),
+            new DateTimeOffset(2026, 9, 16, 11, 0, 0, TimeSpan.Zero));
+        initialImport.Created.ShouldBe(1);
+
+        var renamedCsv = FormCsvWithHeaders(
+            ["Timestamp", "Name", "Email", "Night Shift Ready"],
+            "\"2026-09-17T10:00:00Z\",\"Bob\",\"bob@example.com\",\"No\"");
+        var renamedResult = await HandleRawAsync(
+            dbContext,
+            vacancy,
+            renamedCsv,
+            new DateTimeOffset(2026, 9, 17, 11, 0, 0, TimeSpan.Zero));
+        renamedResult.IsFailure.ShouldBeTrue();
+        renamedResult.Error.Code.ShouldBe("Candidates.FormHeaderDrift");
+        var renamedChanges = renamedResult.Error.Extensions!["changes"]
+            .ShouldBeAssignableTo<IReadOnlyList<FormLayoutHeaderChange>>()!;
+        var renamedChange = renamedChanges.ShouldHaveSingleItem();
+        renamedChange.Ordinal.ShouldBe(3);
+        renamedChange.Was.ShouldBe("Shift Willingness");
+        renamedChange.Now.ShouldBe("Night Shift Ready");
+        renamedChange.UsedByScreeningRule.ShouldBeTrue();
+
+        var confirmRenamed = await HandleRawAsync(
+            dbContext,
+            vacancy,
+            renamedCsv,
+            new DateTimeOffset(2026, 9, 17, 11, 5, 0, TimeSpan.Zero),
+            confirmDrift: true);
+        confirmRenamed.IsSuccess.ShouldBeTrue();
+        var aliceAfterRename = await dbContext.Candidates.AsNoTracking()
+            .SingleAsync(candidate => candidate.ContactEmail == "alice@example.com");
+        aliceAfterRename.FiredRules.ShouldHaveSingleItem()
+            .Display.ShouldBe("Night Shift Ready · equals \"no\"");
+
+        var shortenedCsv = FormCsvWithHeaders(
+            ["Timestamp", "Name", "Email"],
+            "\"2026-09-18T10:00:00Z\",\"Cara\",\"cara@example.com\"");
+        var missingResult = await HandleRawAsync(
+            dbContext,
+            vacancy,
+            shortenedCsv,
+            new DateTimeOffset(2026, 9, 18, 11, 0, 0, TimeSpan.Zero));
+        missingResult.IsFailure.ShouldBeTrue();
+        missingResult.Error.Code.ShouldBe("Candidates.FormHeaderDrift");
+        var missingChanges = missingResult.Error.Extensions!["changes"]
+            .ShouldBeAssignableTo<IReadOnlyList<FormLayoutHeaderChange>>()!;
+        var missingChange = missingChanges.ShouldHaveSingleItem();
+        missingChange.Ordinal.ShouldBe(3);
+        missingChange.Was.ShouldBe("Night Shift Ready");
+        missingChange.Now.ShouldBe("column no longer present");
+        missingChange.UsedByScreeningRule.ShouldBeTrue();
+
+        var confirmShortened = await HandleRawAsync(
+            dbContext,
+            vacancy,
+            shortenedCsv,
+            new DateTimeOffset(2026, 9, 18, 11, 5, 0, TimeSpan.Zero),
+            confirmDrift: true);
+        confirmShortened.IsSuccess.ShouldBeTrue();
+
+        var subsequentShortened = await HandleRawAsync(
+            dbContext,
+            vacancy,
+            FormCsvWithHeaders(
+                ["Timestamp", "Name", "Email"],
+                "\"2026-09-19T10:00:00Z\",\"Dan\",\"dan@example.com\""),
+            new DateTimeOffset(2026, 9, 19, 11, 0, 0, TimeSpan.Zero));
+        subsequentShortened.IsSuccess.ShouldBeTrue();
+    }
+
     private static ImportFormCommandHandler CreateHandler(
         TestDbContext dbContext,
         DateTimeOffset importedAt) =>
@@ -877,6 +971,25 @@ public sealed class ImportFormHandlerTests
         dbContext.FormLayouts.Add(layoutResult.Value);
         await dbContext.SaveChangesAsync(CancellationToken.None);
         return vacancy;
+    }
+
+    private static async Task<Result<ImportFormResponse>> HandleRawAsync(
+        TestDbContext dbContext,
+        Vacancy vacancy,
+        string csv,
+        DateTimeOffset importedAt,
+        bool confirmDrift = false,
+        long? roundId = null)
+    {
+        var bytes = Encoding.UTF8.GetBytes(csv);
+        await using var content = new MemoryStream(bytes);
+        return await CreateHandler(dbContext, importedAt).Handle(
+            new ImportFormCommand(
+                vacancy.Id,
+                roundId ?? vacancy.Rounds.Single(round => round.IsOpen).Id,
+                new ImportFormFile("responses.csv", "text/csv", bytes.Length, content),
+                ConfirmDrift: confirmDrift),
+            CancellationToken.None);
     }
 
     private static async Task<ImportFormResponse> ImportAsync(
