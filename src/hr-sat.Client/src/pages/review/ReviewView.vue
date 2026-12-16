@@ -316,140 +316,143 @@ watch(outcomeDialogOpen, (open) => {
   <div class="flex min-h-0 flex-1 flex-col gap-5">
     <p class="sr-only" aria-live="polite" aria-atomic="true">{{ announcement }}</p>
 
-    <div class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
-    <!-- Shape-matched skeleton (ADR-0008 #14) -->
-    <div
-      v-if="viewState === 'loading'"
-      class="flex flex-col gap-5"
-      aria-busy="true"
-      aria-label="Loading review workspace"
-    >
-      <div class="flex items-center gap-3">
-        <USkeleton class="size-10 rounded-xl" />
-        <div class="min-w-0 flex-1">
-          <USkeleton class="h-6 w-1/3" />
-          <USkeleton class="mt-2 h-3 w-24" />
-        </div>
-        <USkeleton class="h-5 w-12" />
-      </div>
-      <div class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <div class="flex flex-col gap-5">
-          <USkeleton class="h-40 w-full rounded-xl" />
-          <USkeleton class="h-56 w-full rounded-xl" />
-          <USkeleton class="h-24 w-full rounded-xl" />
-        </div>
-        <USkeleton class="h-[32rem] w-full rounded-xl" />
-      </div>
-    </div>
-
-    <UAlert
-      v-else-if="viewState === 'error'"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-triangle-alert"
-      title="Couldn't load the review workspace"
-      :description="loadError ?? undefined"
-      role="alert"
-      :actions="[{ label: 'Try again', color: 'error', variant: 'outline', onClick: load }]"
-    />
-
-    <template v-else-if="vacancy && candidate">
-      <UAlert
-        v-if="isRoundClosed"
-        color="neutral"
-        variant="subtle"
-        icon="i-lucide-lock-keyhole"
-        title="This round is closed"
-        description="Review data is read-only. Notes, review status, and requirement reviews can no longer be changed."
-        class="mb-1"
-        data-testid="round-closed-banner"
-      />
-
-      <!-- Screening disposition reads full-width above the evidence grid;
-           it is advisory chrome, never a decision. -->
-      <ScreenedOutNotice :screening="candidate.screening" />
-
-      <ReviewHeader
-        :vacancy-id="id"
-        :back-query="route.query"
-        :title="vacancy.title"
-        :opened-on="vacancy.openedOn"
-        :position="position"
-        :total="total"
-        :processed="vacancy.progress.processedCandidates"
-        :progress-total="vacancy.progress.totalCandidates"
-        :review-status="candidate.reviewStatus"
-        :hire-outcome="candidate.hireOutcome"
-        :is-round-closed="isRoundClosed"
-        :vacancy-closed="vacancy.status === 'closed'"
-        :intake-source="candidate.intakeSource"
-        :submitted-at="submittedAt"
-        :is-resubmitted="candidate.isResubmitted"
-        :cv-link="cvLink"
-        :cv-link-pending="formAnswersState === 'loading'"
-      />
-
-      <div class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <!-- Left column scrolls independently; the viewer keeps a fixed height. -->
+    <div class="min-h-0 flex-1 overflow-y-auto">
+      <div class="flex flex-col gap-5">
+        <!-- Shape-matched skeleton (ADR-0008 #14) -->
         <div
-          class="flex min-w-0 flex-col gap-5 lg:overflow-y-auto lg:pr-1"
+          v-if="viewState === 'loading'"
+          class="flex flex-col gap-5"
+          aria-busy="true"
+          aria-label="Loading review workspace"
         >
-          <RequirementsPanel
-            :requirements="requirements"
-            :reviews="candidate.requirementReviews"
-            :saving-requirement-id="savingRequirementId"
-            :error="requirementError"
-            :readonly="isReviewReadOnly"
-            @toggle="onRequirementToggle"
-          />
-          <PriorApplicationNotice :applications="candidate.priorApplications" />
-          <CandidateDetailsPanel
-            ref="candidateDetailsPanel"
-            :candidate="candidate"
-            :saving="savingDetails"
-            :error="detailsError"
-            :readonly="isReviewReadOnly"
-            @save="onDetailsSave"
-          />
-          <!-- The source email is email-variant evidence; form candidates have
-               no source subject/body, so the panel is never mounted for them. -->
-          <SourceEmailPanel
-            v-if="!isFormVariant"
-            ref="sourceEmailPanel"
-            :subject="candidate.sourceSubject"
-            :sender-name="candidate.sourceSenderName"
-            :sender-email="candidate.sourceSenderEmail"
-            :sent-at="candidate.sourceSentAt"
-            :body="candidate.sourceBodyText"
-          />
-          <NotesEditor
-            ref="notesEditor"
-            v-model="notes"
-            :save-state="notesSaveState"
-            :saved-at="notesSavedAt"
-            :dirty="notesDirty"
-            :readonly="isReviewReadOnly"
-            @save="saveNotes"
-          >
-            <NotePhraseChips :disabled="isReviewReadOnly" @insert="onNotePhraseInsert" />
-          </NotesEditor>
+          <div class="flex items-center gap-3">
+            <USkeleton class="size-10 rounded-xl" />
+            <div class="min-w-0 flex-1">
+              <USkeleton class="h-6 w-1/3" />
+              <USkeleton class="mt-2 h-3 w-24" />
+            </div>
+            <USkeleton class="h-5 w-12" />
+          </div>
+          <div class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <div class="flex flex-col gap-5">
+              <USkeleton class="h-40 w-full rounded-xl" />
+              <USkeleton class="h-56 w-full rounded-xl" />
+              <USkeleton class="h-24 w-full rounded-xl" />
+            </div>
+            <USkeleton class="h-[32rem] w-full rounded-xl" />
+          </div>
         </div>
 
-        <FormAnswersPanel
-          v-if="isFormVariant"
-          :state="formAnswersState === 'idle' ? 'ready' : formAnswersState"
-          :answers="formAnswers"
-          :error="formAnswersError"
-          class="self-start lg:sticky lg:top-6"
-          @retry="retryFormAnswers"
+        <UAlert
+          v-else-if="viewState === 'error'"
+          color="error"
+          variant="subtle"
+          icon="i-lucide-triangle-alert"
+          title="Couldn't load the review workspace"
+          :description="loadError ?? undefined"
+          role="alert"
+          class="shrink-0"
+          :actions="[{ label: 'Try again', color: 'error', variant: 'outline', onClick: load }]"
         />
-        <CvViewer
-          v-else
-          :documents="candidate.documents"
-          class="self-start lg:sticky lg:top-6"
-        />
+
+        <template v-else-if="vacancy && candidate">
+          <UAlert
+            v-if="isRoundClosed"
+            color="neutral"
+            variant="subtle"
+            icon="i-lucide-lock-keyhole"
+            title="This round is closed"
+            description="Review data is read-only. Notes, review status, and requirement reviews can no longer be changed."
+            class="shrink-0"
+            data-testid="round-closed-banner"
+          />
+
+          <!-- Screening disposition reads full-width above the evidence grid;
+               it is advisory chrome, never a decision. -->
+          <ScreenedOutNotice :screening="candidate.screening" />
+
+          <ReviewHeader
+            :vacancy-id="id"
+            :back-query="route.query"
+            :title="vacancy.title"
+            :opened-on="vacancy.openedOn"
+            :position="position"
+            :total="total"
+            :processed="vacancy.progress.processedCandidates"
+            :progress-total="vacancy.progress.totalCandidates"
+            :review-status="candidate.reviewStatus"
+            :hire-outcome="candidate.hireOutcome"
+            :is-round-closed="isRoundClosed"
+            :vacancy-closed="vacancy.status === 'closed'"
+            :intake-source="candidate.intakeSource"
+            :submitted-at="submittedAt"
+            :is-resubmitted="candidate.isResubmitted"
+            :cv-link="cvLink"
+            :cv-link-pending="formAnswersState === 'loading'"
+          />
+
+          <div class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <!-- Left column scrolls independently; the viewer keeps a fixed height. -->
+            <div
+              class="flex min-w-0 flex-col gap-5 lg:overflow-y-auto lg:pr-1"
+            >
+              <RequirementsPanel
+                :requirements="requirements"
+                :reviews="candidate.requirementReviews"
+                :saving-requirement-id="savingRequirementId"
+                :error="requirementError"
+                :readonly="isReviewReadOnly"
+                @toggle="onRequirementToggle"
+              />
+              <PriorApplicationNotice :applications="candidate.priorApplications" />
+              <CandidateDetailsPanel
+                ref="candidateDetailsPanel"
+                :candidate="candidate"
+                :saving="savingDetails"
+                :error="detailsError"
+                :readonly="isReviewReadOnly"
+                @save="onDetailsSave"
+              />
+              <!-- The source email is email-variant evidence; form candidates have
+                   no source subject/body, so the panel is never mounted for them. -->
+              <SourceEmailPanel
+                v-if="!isFormVariant"
+                ref="sourceEmailPanel"
+                :subject="candidate.sourceSubject"
+                :sender-name="candidate.sourceSenderName"
+                :sender-email="candidate.sourceSenderEmail"
+                :sent-at="candidate.sourceSentAt"
+                :body="candidate.sourceBodyText"
+              />
+              <NotesEditor
+                ref="notesEditor"
+                v-model="notes"
+                :save-state="notesSaveState"
+                :saved-at="notesSavedAt"
+                :dirty="notesDirty"
+                :readonly="isReviewReadOnly"
+                @save="saveNotes"
+              >
+                <NotePhraseChips :disabled="isReviewReadOnly" @insert="onNotePhraseInsert" />
+              </NotesEditor>
+            </div>
+
+            <FormAnswersPanel
+              v-if="isFormVariant"
+              :state="formAnswersState === 'idle' ? 'ready' : formAnswersState"
+              :answers="formAnswers"
+              :error="formAnswersError"
+              class="self-start lg:sticky lg:top-6"
+              @retry="retryFormAnswers"
+            />
+            <CvViewer
+              v-else
+              :documents="candidate.documents"
+              class="self-start lg:sticky lg:top-6"
+            />
+          </div>
+        </template>
       </div>
-    </template>
     </div>
 
     <!-- Footer bar: outside the scroll region, so it never overlaps content

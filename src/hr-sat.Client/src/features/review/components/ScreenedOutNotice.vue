@@ -23,6 +23,7 @@ const title = computed(() => {
     variant="subtle"
     icon="i-lucide-filter"
     :title="title"
+    class="shrink-0"
   >
     <template #description>
       <span class="flex flex-wrap items-center gap-1.5">
