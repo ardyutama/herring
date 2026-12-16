@@ -10,8 +10,11 @@ public sealed class ImportFormCommandValidator : AbstractValidator<ImportFormCom
     [
         "application/csv",
         "application/octet-stream",
+        "application/vnd.ms-excel",
+        "application/x-csv",
         "text/csv",
-        "text/plain"
+        "text/plain",
+        "text/x-csv"
     ];
 
     public ImportFormCommandValidator()

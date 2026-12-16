@@ -68,6 +68,18 @@ public sealed class ImportFormValidatorTests
         result.IsValid.ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData("application/vnd.ms-excel")]
+    [InlineData("application/vnd.ms-excel; charset=utf-8")]
+    [InlineData("text/x-csv")]
+    [InlineData("application/x-csv")]
+    public void Validate_Should_AcceptWindowsExcelAndLegacyCsvContentTypes(string contentType)
+    {
+        var result = ValidateFile("responses.csv", contentType, 10);
+
+        result.IsValid.ShouldBeTrue();
+    }
+
     [Fact]
     public void Validate_Should_RejectReservedTimestampOrdinalInLayoutPayload()
     {
