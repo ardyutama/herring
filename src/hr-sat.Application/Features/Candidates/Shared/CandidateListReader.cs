@@ -1,4 +1,5 @@
 using hr_sat.Application.Abstractions.Data;
+using hr_sat.Domain;
 using hr_sat.Domain.Candidates;
 using Microsoft.EntityFrameworkCore;
 
@@ -164,8 +165,7 @@ public sealed class CandidateListReader(IApplicationDbContext dbContext) : ICand
         if (status is not null && !string.Equals(status, "all", StringComparison.OrdinalIgnoreCase))
         {
             hasFilters = true;
-            if (Enum.TryParse<CandidateReviewStatus>(status, ignoreCase: true, out var reviewStatus) &&
-                Enum.IsDefined(reviewStatus))
+            if (EnumParsing.TryParseDefined<CandidateReviewStatus>(status, out var reviewStatus))
             {
                 query = query.Where(candidate => candidate.ReviewStatus == reviewStatus);
             }
@@ -185,8 +185,7 @@ public sealed class CandidateListReader(IApplicationDbContext dbContext) : ICand
                     candidate.ReviewStatus == CandidateReviewStatus.Shortlisted &&
                     candidate.HireOutcome == CandidateHireOutcome.None);
             }
-            else if (Enum.TryParse<CandidateHireOutcome>(outcome, ignoreCase: true, out var hireOutcome) &&
-                     Enum.IsDefined(hireOutcome))
+            else if (EnumParsing.TryParseDefined<CandidateHireOutcome>(outcome, out var hireOutcome))
             {
                 query = query.Where(candidate =>
                     candidate.ReviewStatus == CandidateReviewStatus.Shortlisted &&

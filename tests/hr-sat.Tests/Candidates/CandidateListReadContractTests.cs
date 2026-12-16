@@ -195,6 +195,18 @@ public abstract class CandidateListReadContractTests
         hiredResult.FilteredTotal.ShouldBe(1);
         hiredResult.Rows.ShouldHaveSingleItem().FullName.ShouldBe("Diana");
 
+        var numericStatusResult = await harness.Reader.ReadAsync(
+            Request(seed.Round.Id, status: "1"),
+            CancellationToken.None);
+        numericStatusResult.FilteredTotal.ShouldBe(0);
+        numericStatusResult.Rows.ShouldBeEmpty();
+
+        var numericOutcomeResult = await harness.Reader.ReadAsync(
+            Request(seed.Round.Id, outcome: "1"),
+            CancellationToken.None);
+        numericOutcomeResult.FilteredTotal.ShouldBe(0);
+        numericOutcomeResult.Rows.ShouldBeEmpty();
+
         var queryResult = await harness.Reader.ReadAsync(
             Request(seed.Round.Id, query: "  aLpHa  "),
             CancellationToken.None);
