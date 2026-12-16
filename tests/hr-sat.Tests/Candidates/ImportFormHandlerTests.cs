@@ -111,6 +111,41 @@ public sealed class ImportFormHandlerTests
         candidate.ContactPhoneProvenance.ShouldBe(CandidateDetailProvenance.None);
     }
 
+    [Theory]
+    [InlineData("-")]
+    [InlineData("tidak ada")]
+    [InlineData("not-an-email")]
+    public async Task Handle_Should_LeaveNonEmailContactCellsEmpty_AndKeepRawCellsVerbatim(
+        string invalidEmailCell)
+    {
+        await using var dbContext = new TestDbContext();
+        var vacancy = await AddVacancyWithLayoutAsync(
+            dbContext,
+            ["Timestamp", "Applicant", "Email", "Phone"],
+            [
+                new FormLayoutColumn(1, FormLayoutRole.Name, null),
+                new FormLayoutColumn(2, FormLayoutRole.ContactEmail, null),
+                new FormLayoutColumn(3, FormLayoutRole.ContactPhone, null)
+            ]);
+
+        var result = await ImportAsync(
+            dbContext,
+            vacancy,
+            FormCsvWithHeaders(
+                ["Timestamp", "Applicant", "Email", "Phone"],
+                $"\"2026-09-16T10:00:00Z\",\"Alice Applicant\",\"{invalidEmailCell}\",\"+62 812 3456 7890\""),
+            new DateTimeOffset(2026, 9, 16, 12, 0, 0, TimeSpan.Zero));
+
+        result.Created.ShouldBe(1);
+        var candidate = await dbContext.Candidates
+            .Include(item => item.FormResponses)
+            .SingleAsync();
+        candidate.FullName.ShouldBe("Alice Applicant");
+        candidate.ContactEmail.ShouldBeNull();
+        candidate.ContactEmailProvenance.ShouldBe(CandidateDetailProvenance.None);
+        candidate.FormResponses.ShouldHaveSingleItem().Cells[2].ShouldBe(invalidEmailCell);
+    }
+
     [Fact]
     public async Task Handle_Should_KeepTypedDetails_WhenFreshFormResponseIsReuploaded()
     {

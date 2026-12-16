@@ -1,4 +1,5 @@
 using hr_sat.Domain;
+using hr_sat.Domain.Candidates.FormResponses;
 
 namespace hr_sat.Domain.Candidates;
 
@@ -35,8 +36,18 @@ internal static class CandidateDetailsRules
     public static bool TryNormalizeFullName(string? value, out string? normalized) =>
         TryNormalizeRequired(value, 300, out normalized);
 
-    public static bool TryNormalizeContactEmail(string? value, out string? normalized) =>
-        TryNormalizeRequired(value, 320, out normalized);
+    public static bool TryNormalizeContactEmail(string? value, out string? normalized)
+    {
+        if (!TryNormalizeRequired(value, 320, out var trimmed) ||
+            !CandidateFormIdentity.IsEmailKey(trimmed))
+        {
+            normalized = null;
+            return false;
+        }
+
+        normalized = trimmed;
+        return true;
+    }
 
     public static bool TryNormalizeContactPhone(string? value, out string? normalized) =>
         TryNormalizeOptional(value, 100, out normalized);
