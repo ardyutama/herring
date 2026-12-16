@@ -1,6 +1,14 @@
 # HR Swiss Army Tools (hr-sat)
 
-Internal CV sorting and form-response intake workspace for HR. Organizes `.eml` applications and Google Forms CSV exports by vacancy and intake round, evaluates screening rules, supports keyboard-first candidate review, tracks hire outcomes, and generates personalized `mailto:` messages from per-vacancy templates.
+When dealing with the manual sorting cv, especially going through any emails or forms must be extra effort for it. Manually clicking each email, each requirements, extra excel for recorded the employee. The overwhelmed and displace of organizing files must be hard for you as an HR with zero tools from company. Don't worry because this tools could be an answer to you, install easily with your devices, sorting effectively, and you could send emails with batch immediately just one click.
+
+Sorting? no need for click, we provided you in-built keyboard shortcut to make you not leaving your keyboard and just tap tap tap zap zap zap.
+
+PDF Files? no worry, we got you with the viewer pdf that easily look into it just a second glimps.
+
+Sending emails? we provide you template generator for creating the emails automatically and batched through all candidates.
+
+We make this to prioritize easy to use, easy to work, and just getting job done. So we need your feedback with this app to always improve and deliver the goods to you.
 
 ## Prerequisites
 
