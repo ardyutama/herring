@@ -35,6 +35,8 @@ export function useVacancyDetail(vacancyId: Ref<string>) {
       if (token !== requestToken) {
         return
       }
+      // A failed switch must not leave the previous vacancy behind a Retry.
+      vacancy.value = null
       loadError.value = problemMessageText(problemMessage(error, 'Something went wrong'))
     }
   }
@@ -43,7 +45,7 @@ export function useVacancyDetail(vacancyId: Ref<string>) {
   watch(
     vacancyId,
     () => {
-      vacancy.value = null
+      // Keep the previous vacancy mounted until the next one resolves.
       loadError.value = null
       void load()
     },

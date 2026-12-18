@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
-import { jsonResponse, mountView, stubFetch, toastAdd, vacancyDetails } from './mountVacancyDetail'
+import { jsonResponse, mountView, pagedCandidates, stubFetch, toastAdd, vacancyDetails } from './mountVacancyDetail'
 
 vi.mock('@nuxt/ui/composables/useToast', () => ({
   useToast: () => ({ add: toastAdd }),
@@ -24,6 +24,42 @@ describe('VacancyDetailView', () => {
 
     expect(wrapper.find('[role="alert"]').text()).toContain('Something went wrong')
     expect(wrapper.find('[role="alert"]').text()).toContain('Please try again.')
+    wrapper.unmount()
+  })
+
+  it('domain: switching vacancies keeps the current one visible until the next resolves', async () => {
+    let resolveNext: (response: Response) => void = () => {}
+    const nextVacancy = new Promise<Response>((resolve) => {
+      resolveNext = resolve
+    })
+    stubFetch(
+      () => vacancyDetails(),
+      (url) => {
+        if (url.endsWith('/vacancies/2')) {
+          return nextVacancy
+        }
+        if (url.includes('/candidates')) {
+          return Promise.resolve(jsonResponse(pagedCandidates([])))
+        }
+        return undefined
+      },
+    )
+
+    const { wrapper } = mountView('1')
+    await flushPromises()
+    expect(wrapper.find('h1').text()).toBe('Welder')
+
+    await wrapper.setProps({ id: '2' })
+    await flushPromises()
+
+    expect(wrapper.find('[aria-label="Loading vacancy"]').exists()).toBe(false)
+    expect(wrapper.find('h1').text()).toBe('Welder')
+
+    resolveNext(jsonResponse(vacancyDetails({ id: 2, title: 'Painter' })))
+    await flushPromises()
+
+    expect(wrapper.find('[aria-label="Loading vacancy"]').exists()).toBe(false)
+    expect(wrapper.find('h1').text()).toBe('Painter')
     wrapper.unmount()
   })
 })
