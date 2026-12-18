@@ -94,26 +94,35 @@ async function confirmDelete() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
-    <header class="flex items-start justify-between gap-4">
+  <div class="flex flex-col gap-5">
+    <header class="flex flex-wrap items-end justify-between gap-4">
       <div class="min-w-0">
-        <h1 class="text-2xl font-bold tracking-tight">Vacancies</h1>
-        <p class="mt-1 text-sm text-muted">{{ cvsToSort }} CVs to sort across all vacancies</p>
+        <div class="herring-eyebrow">Sorting CV</div>
+        <h1 class="font-display text-[26px] leading-[1.1] font-bold tracking-[-0.01em] text-ink md:text-[32px]">Vacancies</h1>
+        <p class="mt-1.5 text-[14.5px] text-slate-ink">
+          <strong class="font-mono font-semibold text-ink tabular-nums">{{ cvsToSort }}</strong>
+          {{ cvsToSort === 1 ? 'CV' : 'CVs' }} to sort across all vacancies
+        </p>
       </div>
-      <UButton icon="i-lucide-plus" class="shrink-0 mt-1" @click="openCreate">
+      <UButton
+        icon="i-lucide-plus"
+        color="primary"
+        class="h-[38px] shrink-0 rounded-[10px] px-4 font-semibold"
+        @click="openCreate"
+      >
         Add vacancy
       </UButton>
     </header>
 
-    <section class="rounded-xl border border-default bg-default shadow-sm py-2">
+    <section class="herring-card overflow-hidden" aria-label="Vacancies">
       <!-- Shape-matched table skeleton (ADR-0008 decision 14) -->
       <div
         v-if="viewState === 'loading'"
-        class="flex flex-col"
+        class="herring-skeleton-delayed flex flex-col"
         aria-busy="true"
         aria-label="Loading vacancies"
       >
-        <div class="flex items-center gap-4 border-b border-default px-5 pb-3 pt-1">
+        <div class="flex items-center gap-4 border-b border-line bg-surface-subtle px-3.5 py-3">
           <USkeleton class="h-3 w-24" />
           <USkeleton class="h-3 w-16" />
           <USkeleton class="h-3 w-28" />
@@ -124,7 +133,7 @@ async function confirmDelete() {
         <div
           v-for="n in 4"
           :key="n"
-          class="flex items-center gap-4 border-b border-default px-5 py-4 last:border-b-0"
+          class="flex items-center gap-4 border-b border-line-subtle px-3.5 py-4 last:border-b-0"
         >
           <USkeleton class="h-4 w-1/4" />
           <USkeleton class="h-5 w-16 rounded-full" />
@@ -143,7 +152,7 @@ async function confirmDelete() {
         icon="i-lucide-triangle-alert"
         title="Couldn't load vacancies"
         :description="loadError ?? undefined"
-        class="m-5"
+        class="m-5 shrink-0"
         role="alert"
         :actions="[{ label: 'Try again', color: 'error', variant: 'outline', onClick: load }]"
       />
@@ -160,7 +169,7 @@ async function confirmDelete() {
 
       <!-- Ready: toolbar row, then the filtered table or a no-match state -->
       <template v-else>
-        <div class="border-b border-default px-5 py-3">
+        <div class="border-b border-line-subtle px-3.5 py-3">
           <VacancyToolbar
             v-model:status="statusFilter"
             v-model:query="searchQuery"
