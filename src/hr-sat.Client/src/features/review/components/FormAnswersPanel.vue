@@ -11,12 +11,9 @@ const props = defineProps<{
   state: Exclude<FormAnswersViewState, 'idle'>
   answers: FormAnswerRow[]
   error: string | null
-  /** The form Timestamp (system data); raw or parsed ISO. */
   submittedAt: string | null
   isResubmitted: boolean
-  /** The stored CV link; null when the cell is empty. */
   cvLink: string | null
-  /** The form layout is still loading, so the CV-link state is unknown. */
   cvLinkPending: boolean
 }>()
 
@@ -45,8 +42,6 @@ const safeCvLink = computed(() => normalizeCvLink(props.cvLink))
         </p>
       </div>
 
-      <!-- The CV link is the primary header action; the disabled gap state
-           never hides, so HR sees the missing link (decision 1). -->
       <USkeleton v-if="cvLinkPending" class="h-9 w-28 rounded-[10px]" aria-hidden="true" />
       <UButton
         v-else-if="safeCvLink"

@@ -7,8 +7,6 @@ const props = defineProps<{
   screening: CandidateScreening | null
 }>()
 
-// Advisory chrome in warm amber, never an alarm: screening is a computed
-// disposition and it never decides for HR.
 const title = computed(() => {
   const count = props.screening?.firedRules.length ?? 0
   return count === 1 ? 'Screened out by 1 rule' : `Screened out by ${count} rules`

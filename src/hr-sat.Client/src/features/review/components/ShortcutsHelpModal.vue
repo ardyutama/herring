@@ -2,7 +2,6 @@
 interface ShortcutRow {
   key: string
   action: string
-  /** Extra scope shown under the action when the row is narrower than its column. */
   note?: string
   group?: string
 }

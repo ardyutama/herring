@@ -15,7 +15,6 @@
   --font-sans: 'Figtree', system-ui, -apple-system, sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* Herring brand & surface tokens (Spring Green Lead palette) */
   --color-app-background: #f2f7fb;
   --color-surface: #ffffff;
   --color-surface-subtle: #f8fbfe;
@@ -42,7 +41,6 @@
   --color-primary-hover: #0f47b0;
   --color-primary-soft: #e7effd;
 
-  /* Semantic review statuses — Spring Green Lead */
   --color-sl-bg: #d6f5e6;
   --color-sl-fg: #05573a;
   --color-sl-solid: #25ce8a;
@@ -80,7 +78,6 @@
 }
 
 :root {
-  /* Motion grammar: expo-out, short travel, no bounce. */
   --ease-herring: cubic-bezier(0.16, 1, 0.3, 1);
   --duration-fast: 120ms;
   --duration-base: 180ms;
@@ -189,7 +186,6 @@
   }
 }
 
-/* Herring sidebar surface overrides */
 .app-sidebar-animating {
   transition:
     width var(--duration-panel) var(--ease-herring),
@@ -207,7 +203,6 @@
   --ui-border-inverted: var(--color-sidebar-active);
 }
 
-/* Shared Herring surface, typography & semantic pill utilities */
 @layer components {
 .herring-card {
   background: #ffffff;
@@ -400,7 +395,6 @@
   font-weight: 500;
 }
 
-/* Herring decision buttons (Review Action Bar) */
 .herring-dec {
   display: inline-flex;
   align-items: center;
@@ -479,7 +473,6 @@
 }
 }
 
-/* Page route transition (App.vue <Transition name="herring-page">). */
 .herring-page-enter-active {
   transition:
     opacity var(--duration-base) var(--ease-herring),
@@ -531,8 +524,6 @@
   animation: herring-fade-in 160ms var(--ease-herring) backwards;
 }
 
-/* Stays in the DOM at t=0 but only becomes visible after 120ms, so fast
-   responses never flash a gray skeleton. */
 @keyframes herring-skeleton-appear {
   from {
     opacity: 0;

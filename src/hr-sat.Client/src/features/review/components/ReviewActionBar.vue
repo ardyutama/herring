@@ -44,7 +44,6 @@ const props = withDefaults(
     error?: string | null
     outcomeBusy?: boolean
     outcomeError?: string | null
-    /** True while a text field has focus: shortcuts are paused (Editing Mode). */
     editingMode?: boolean
   }>(),
   { busy: false, error: null, outcomeBusy: false, outcomeError: null, editingMode: false },
@@ -186,7 +185,6 @@ const outcomeItems = computed<DropdownMenuItem[][]>(() => [
       </div>
 
       <div class="flex shrink-0 items-center gap-2">
-        <!-- Live mode pill: Editing Mode while a text field has focus. -->
         <span
           class="hidden h-8 items-center gap-2 whitespace-nowrap rounded-full px-3 font-mono text-xs xl:inline-flex"
           :class="editingMode ? 'bg-[#fdecc4] text-[#6a3a00]' : 'bg-sidebar text-spring'"
@@ -215,7 +213,6 @@ const outcomeItems = computed<DropdownMenuItem[][]>(() => [
           <kbd class="herring-kbd hidden md:inline-flex" aria-hidden="true">?</kbd>
         </UButton>
 
-        <!-- Cobalt hover tint keeps Next the forward action without a solid fill. -->
         <UButton
           color="neutral"
           variant="outline"

@@ -27,9 +27,6 @@ const emit = defineEmits<{
 // vacancy keeps it enabled: the dialog opens read-only.
 const canEdit = computed(() => props.hasHeaderSnapshot)
 
-// The count renders large and the clause beside it reads "rules · N screened
-// out in Round X"; the clause drops when no round is selected, and never
-// reuses the editor's "in the active round".
 const summary = computed<{ count: number | null; clause: string }>(() => {
   if (!props.hasHeaderSnapshot) {
     return { count: null, clause: 'Import form responses to set up screening rules.' }

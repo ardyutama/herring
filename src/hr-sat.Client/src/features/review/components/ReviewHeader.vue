@@ -19,10 +19,8 @@ const hireOutcomeBadges: Record<Exclude<CandidateHireOutcome, 'none'>, { label: 
 defineProps<{
   vacancyId: string
   title: string
-  /** The candidate's display name, the page's h1. */
   candidateName: string
   openedOn: string
-  /** Round number of this review; null while the vacancy rounds are unknown. */
   roundNumber: number | null
   /** 1-based position of the current candidate; 0 while unknown. */
   position: number
@@ -35,7 +33,6 @@ defineProps<{
   isResubmitted: boolean
 }>()
 
-// Mobile-only pane switch; at lg both panes show side by side.
 const pane = defineModel<'evidence' | 'review'>('pane', { default: 'evidence' })
 </script>
 

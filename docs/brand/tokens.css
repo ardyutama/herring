@@ -1,25 +1,14 @@
-/*
- * Herring Brand Design Tokens
- * Source: Figma "Herring Brand & Logo Exploration" (Page 3 — frames 22:366 & 22:295)
- * Scope: Core brand & surface tokens only. App semantic review statuses (Shortlist,
- *        Flag, Reject, Error) are intentionally excluded here and will be reconciled
- *        with docs/adr/0008-client-design-language.md during Vue client integration.
- */
-
 :root {
-  /* Core Brand Palette */
   --herring-cobalt-marine: #1457d6;
   --herring-deep-harbor: #111f31;
   --herring-spring-green: #25ce8a;
 
-  /* Surfaces */
   --herring-surface-canvas: #f2f7fb;
   --herring-surface-elevated: #ffffff;
   --herring-surface-sidebar: #111f31;
   --herring-surface-dark-card: #151921;
   --herring-surface-accent-green-dark: #0b2a24;
 
-  /* Ink & Foreground */
   --herring-ink-primary: #0c2340;
   --herring-ink-muted: #475569;
   --herring-ink-on-dark: #ffffff;
@@ -28,12 +17,10 @@
   --herring-ink-on-green: #11161c;
   --herring-ink-on-green-dark: #6ee7c1;
 
-  /* Typography */
   --herring-font-display: 'Host Grotesk', system-ui, -apple-system, sans-serif;
   --herring-font-ui: 'Figtree', system-ui, -apple-system, sans-serif;
   --herring-font-mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', monospace;
 
-  /* Radii */
   --herring-radius-card: 12px;
   --herring-radius-pill: 999px;
   --herring-radius-tile-sm: 8px;

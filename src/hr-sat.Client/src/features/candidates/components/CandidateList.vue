@@ -46,7 +46,6 @@ function sendLabel(candidate: CandidateSummary): string {
     : `Send email — ${contactBlockReason(classification)}`
 }
 
-/** Decision 3 (issue 04): a tinted glyph badge before the name identifies the intake source. */
 const sourceIcons: Record<string, string> = {
   email: 'i-lucide-mail',
   form: 'i-lucide-file-text',
@@ -95,7 +94,6 @@ const hireOutcomePills: Record<Exclude<CandidateHireOutcome, 'none'>, StatusPill
 
 const benchPill: StatusPill = { label: 'Bench', tone: 'herring-badge-bench' }
 
-/** A shortlisted candidate with no recorded outcome waits on the Bench. */
 function outcomePill(candidate: CandidateSummary): StatusPill | null {
   if (candidate.hireOutcome !== 'none') {
     return hireOutcomePills[candidate.hireOutcome]
@@ -210,8 +208,6 @@ function collapsedRuleCount(candidate: CandidateSummary): number {
                   class="crow__name-text block max-w-full truncate text-sm font-semibold"
                   :class="candidate.screenedOut ? 'text-slate-ink' : 'text-ink'"
                 >{{ candidateDisplayName(candidate) }}</span>
-                <!-- Fired-rule chips stack under the name: no new column, the
-                     colgroup never reflows on toggle (decision 26). -->
                 <div
                   v-if="candidate.firedRules.length > 0"
                   class="mt-1 flex max-w-full flex-wrap items-center gap-1"
@@ -252,9 +248,6 @@ function collapsedRuleCount(candidate: CandidateSummary): number {
           </td>
 
           <td class="ctable__col crow__cv">
-            <!-- Decision 1 (issue 04): the CV cell is a four-state matrix. Form
-                 candidates carry a Drive link, never a local PDF, so they must not
-                 show the email "No CV" gap. -->
             <template v-if="candidate.intakeSource === 'form'">
               <a
                 v-if="safeCvLink(candidate)"

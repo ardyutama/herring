@@ -44,7 +44,6 @@ const boundRoles = computed(() =>
         role,
         chip: roleChipLabels[role],
         name: formLayoutRoleNames[role],
-        // The snapshot always names the column; a Column Label never replaces it here.
         reference: columnReference(column.ordinal, props.layout?.headerSnapshot[column.ordinal] ?? ''),
         ordinal: column.ordinal,
       },
