@@ -18,9 +18,10 @@ vi.mock('vue-pdf-embed', () => ({
   default: {
     name: 'VuePdfEmbed',
     props: ['source', 'page', 'width'],
-    emits: ['loaded', 'loading-failed'],
-    mounted(this: { $emit: (event: string, payload: unknown) => void }) {
+    emits: ['loaded', 'rendered', 'loading-failed'],
+    mounted(this: { $emit: (event: string, payload?: unknown) => void }) {
       this.$emit('loaded', { numPages: 5 })
+      this.$emit('rendered')
     },
     template: '<div data-testid="pdf-page" :data-page="page" />',
   },
@@ -316,7 +317,6 @@ function stubApi(
   return { requests }
 }
 
-// Wraps the stubbed fetch so one candidate's details GET stays pending until released.
 function holdCandidateDetails(id: number): () => void {
   const stubbedFetch = globalThis.fetch
   let release: () => void = () => {}
@@ -711,8 +711,6 @@ describe('ReviewView', () => {
     await findButton(wrapper, 'Next').trigger('click')
     await flushPromises()
 
-    // Candidate 2's GET is still in flight: no skeleton, and the header, position
-    // and action bar still show the candidate on screen.
     expect(router.currentRoute.value.params.candidateId).toBe('2')
     expect(wrapper.find('[aria-label="Loading review workspace"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('Jane Doe')
@@ -743,8 +741,6 @@ describe('ReviewView', () => {
 
     expect(wrapper.find('[aria-label="Loading review workspace"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('Jane Doe')
-    // The details GET for candidate 1 would return empty notes: the saved note
-    // can only come from the session cache.
     expect(
       (wrapper.find('textarea[aria-label="Candidate notes"]').element as HTMLTextAreaElement).value,
     ).toBe('Strong on VAT')

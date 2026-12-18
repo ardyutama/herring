@@ -89,22 +89,7 @@ const leftPane = useTemplateRef<HTMLDivElement>('leftPane')
 const rightPane = useTemplateRef<HTMLDivElement>('rightPane')
 const shortcutsHelpOpen = shallowRef(false)
 
-// Mobile pane switch (< lg): the checklist column or the evidence column.
 const pane = shallowRef<'evidence' | 'review'>('evidence')
-
-// Editing Mode mirrors useReviewShortcuts: a focused text field pauses the
-// triage keys. Tracked here only to drive the action bar's mode pill.
-const editingMode = shallowRef(false)
-
-function isTextField(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.tagName === 'INPUT' ||
-      target.tagName === 'TEXTAREA' ||
-      target.tagName === 'SELECT' ||
-      target.isContentEditable)
-  )
-}
 
 const roundNumber = computed(
   () => vacancy.value?.rounds.find((round) => String(round.id) === props.roundId)?.roundNumber ?? null,
@@ -301,7 +286,7 @@ watch(candidate, (current) => {
   announcement.value = `${prefix}Candidate ${position.value} of ${total.value}: ${candidateDisplayName(current)}${priorAnnouncement ? `.${priorAnnouncement}` : ''}`
 })
 
-useReviewShortcuts({
+const { editingMode, onFocusIn, onFocusOut } = useReviewShortcuts({
   canPrev,
   canNext,
   busy: deciding,
@@ -339,17 +324,13 @@ watch(outcomeDialogOpen, (open) => {
 </script>
 
 <template>
-  <!-- Full-height edge-to-edge column: header and banners sit above a split body
-       whose two panes scroll independently; the action bar is a flex footer
-       outside them, so it stays pinned however much content renders. -->
   <div
     class="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-1 flex-col bg-app-background lg:h-dvh"
-    @focusin="editingMode = isTextField($event.target)"
-    @focusout="editingMode = isTextField($event.relatedTarget)"
+    @focusin="onFocusIn"
+    @focusout="onFocusOut"
   >
     <p class="sr-only" aria-live="polite" aria-atomic="true">{{ announcement }}</p>
 
-    <!-- Shape-matched skeleton (ADR-0008 #14) -->
     <div
       v-if="viewState === 'loading'"
       class="herring-skeleton-delayed flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5"
@@ -405,7 +386,6 @@ watch(outcomeDialogOpen, (open) => {
         :is-resubmitted="candidate.isResubmitted"
       />
 
-      <!-- Edge-to-edge notices; each is advisory or read-only chrome, never an alert. -->
       <div class="flex shrink-0 flex-col divide-y divide-line border-b border-line empty:hidden">
         <div
           v-if="isRoundClosed"
@@ -418,8 +398,6 @@ watch(outcomeDialogOpen, (open) => {
             Review data is read-only. Notes, review status, and requirement reviews can no longer be changed.
           </p>
         </div>
-        <!-- Screening disposition reads full-width above the evidence grid;
-             it is advisory chrome, never a decision. -->
         <ScreenedOutNotice :screening="candidate.screening" />
         <PriorApplicationNotice :applications="candidate.priorApplications" />
       </div>
@@ -446,8 +424,6 @@ watch(outcomeDialogOpen, (open) => {
             :readonly="isReviewReadOnly"
             @save="onDetailsSave"
           />
-          <!-- The source email is email-variant evidence; form candidates have
-               no source subject/body, so the panel is never mounted for them. -->
           <SourceEmailPanel
             v-if="!isFormVariant"
             ref="sourceEmailPanel"
@@ -491,8 +467,6 @@ watch(outcomeDialogOpen, (open) => {
       </div>
     </template>
 
-    <!-- Footer bar: outside the scroll panes, so it never overlaps content
-         and never shifts with it. Only the ready workspace renders it. -->
     <ReviewActionBar
       v-if="viewState === 'ready' && vacancy && candidate"
       :review-status="candidate.reviewStatus"

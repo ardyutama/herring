@@ -22,28 +22,28 @@ const documentItems = computed(() =>
   })),
 )
 
-// Double-buffered swapchain: the painted slot stays visible while the next
-// document renders invisibly beside it, then replaces it in one frame.
 interface PdfSlot {
   key: string
   document: CvDocumentResult
   page: number
   pageCount: number
-  ready: boolean
 }
 
-// Skeleton only after a short delay, so a fast local PDF never flashes it.
 const INITIAL_SKELETON_DELAY_MS = 150
 
-const slots = shallowRef<PdfSlot[]>([])
+const activeSlot = shallowRef<PdfSlot | null>(null)
+const stagingSlot = shallowRef<PdfSlot | null>(null)
 const showInitialSkeleton = shallowRef(false)
 const failed = shallowRef(false)
 const reloadKey = shallowRef(0)
 
 let skeletonTimer: ReturnType<typeof setTimeout> | null = null
 
-// The latest requested slot is the one pagination and the toolbar act on.
-const targetSlot = computed(() => slots.value.at(-1) ?? null)
+const targetSlot = computed(() => stagingSlot.value ?? activeSlot.value)
+const renderedSlots = computed(() => [
+  ...(activeSlot.value ? [{ slot: activeSlot.value, ready: true }] : []),
+  ...(stagingSlot.value ? [{ slot: stagingSlot.value, ready: false }] : []),
+])
 const page = computed(() => targetSlot.value?.page ?? 1)
 const pageCount = computed(() => targetSlot.value?.pageCount ?? 0)
 
@@ -99,33 +99,30 @@ function startSkeletonTimer() {
 }
 
 function updateSlot(key: string, patch: Partial<Pick<PdfSlot, 'page' | 'pageCount'>>) {
-  slots.value = slots.value.map((slot) => (slot.key === key ? { ...slot, ...patch } : slot))
+  if (stagingSlot.value?.key === key) {
+    stagingSlot.value = { ...stagingSlot.value, ...patch }
+  } else if (activeSlot.value?.key === key) {
+    activeSlot.value = { ...activeSlot.value, ...patch }
+  }
 }
 
 function promoteSlot(key: string) {
-  const slot = slots.value.find((candidate) => candidate.key === key)
-  if (!slot || slot.key !== targetSlot.value?.key) {
+  if (stagingSlot.value?.key !== key) {
     return
   }
 
   clearSkeletonTimer()
-  const previous = slots.value.find((candidate) => candidate.key !== key && candidate.ready)
-  if (slot.ready && !previous) {
-    return
-  }
-  // Same key keeps Vue from remounting the canvas that just finished painting.
-  slots.value = [{ ...slot, ready: true }]
-  if (previous && previous.document.id !== slot.document.id && viewer.value) {
+  const previous = activeSlot.value
+  const next = stagingSlot.value
+  activeSlot.value = next
+  stagingSlot.value = null
+  if (previous && previous.document.id !== next.document.id && viewer.value) {
     viewer.value.scrollTop = 0
   }
 }
 
 function onSlotLoaded(key: string, pdf: { numPages: number }) {
   updateSlot(key, { pageCount: pdf.numPages })
-  // Stubbed viewers (jsdom) emit only `loaded` and never paint a page.
-  if (typeof (pdf as { getPage?: unknown }).getPage !== 'function') {
-    promoteSlot(key)
-  }
 }
 
 function onSlotRendered(key: string) {
@@ -133,10 +130,11 @@ function onSlotRendered(key: string) {
 }
 
 function onSlotFailed(key: string) {
-  if (slots.value.at(-1)?.key !== key) {
+  if (targetSlot.value?.key !== key) {
     return
   }
-  slots.value = []
+  activeSlot.value = null
+  stagingSlot.value = null
   failed.value = true
   clearSkeletonTimer()
 }
@@ -234,7 +232,6 @@ watch(
 )
 
 // A different document (candidate switch or manual selection) restarts at page 1.
-// Keyed by a primitive so a refreshed documents array for the same CV never remounts it.
 watch(
   () =>
     selectedDocument.value ? `${selectedDocument.value.id}:${reloadKey.value}` : null,
@@ -242,27 +239,24 @@ watch(
     const document = selectedDocument.value
     failed.value = false
     if (!document || key === null) {
-      slots.value = []
+      activeSlot.value = null
+      stagingSlot.value = null
       clearSkeletonTimer()
       return
     }
 
-    const nextSlot: PdfSlot = { key, document, page: 1, pageCount: 0, ready: false }
-    const active = slots.value.find((slot) => slot.ready)
-    if (active?.key === nextSlot.key) {
-      // Back to the painted document before the staged one finished: drop the stage.
-      slots.value = [active]
-      clearSkeletonTimer()
-      return
-    }
-    if (active) {
-      slots.value = [active, nextSlot]
+    if (activeSlot.value?.key === key) {
+      stagingSlot.value = null
       clearSkeletonTimer()
       return
     }
 
-    slots.value = [nextSlot]
-    startSkeletonTimer()
+    stagingSlot.value = { key, document, page: 1, pageCount: 0 }
+    if (activeSlot.value) {
+      clearSkeletonTimer()
+    } else {
+      startSkeletonTimer()
+    }
   },
   { immediate: true },
 )
@@ -270,7 +264,6 @@ watch(
 
 <template>
   <section class="flex min-h-0 min-w-0 flex-1 flex-col bg-evidence-canvas" aria-label="CV viewer">
-    <!-- Toolbar at the top: page/zoom stay reachable while scrolling a tall PDF. -->
     <div
       v-if="selectedDocument"
       class="sticky top-0 z-10 flex flex-nowrap items-center gap-2 bg-sidebar px-3 py-2 text-white"
@@ -390,25 +383,24 @@ watch(
           aria-label="Loading CV"
         />
         <!-- Auto margins centre the sheet and, unlike justify-center, never
-             clip its left edge when zoomed past the viewport. A staging slot
-             renders invisibly until its page is painted. -->
+             clip its left edge when zoomed past the viewport. -->
         <div
-          v-for="slot in slots"
-          :key="slot.key"
+          v-for="entry in renderedSlots"
+          :key="entry.slot.key"
           :class="
-            slot.ready
+            entry.ready
               ? 'mx-auto bg-white shadow-[0_2px_4px_rgba(0,0,0,0.12),0_12px_30px_-8px_rgba(12,35,64,0.28)]'
               : 'pointer-events-none invisible absolute left-5 right-5 top-5 flex justify-center'
           "
         >
           <VuePdfEmbed
-            :source="slot.document.downloadUrl"
-            :page="slot.page"
+            :source="entry.slot.document.downloadUrl"
+            :page="entry.slot.page"
             :width="pageWidth"
-            @loaded="onSlotLoaded(slot.key, $event)"
-            @rendered="onSlotRendered(slot.key)"
-            @loading-failed="onSlotFailed(slot.key)"
-            @rendering-failed="onSlotFailed(slot.key)"
+            @loaded="onSlotLoaded(entry.slot.key, $event)"
+            @rendered="onSlotRendered(entry.slot.key)"
+            @loading-failed="onSlotFailed(entry.slot.key)"
+            @rendering-failed="onSlotFailed(entry.slot.key)"
           />
         </div>
       </template>
