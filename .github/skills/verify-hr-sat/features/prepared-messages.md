@@ -1,0 +1,46 @@
+# Prepared messages
+
+Prepared messages generates personalized emails from a vacancy's Shortlisted and Rejected email templates for every contactable candidate in the viewed round, naming who was excluded and why (`Needs an email address`, undecided, or hire outcome already recorded).
+
+## Sub-features
+
+- `messages-open` opens the `Prepared messages` modal for the whole round or a single candidate.
+- `messages-contactability` lists contactable candidates (Bench and Rejected with email) and surfaces excluded candidates with exact reasons.
+- `messages-render` resolves `{{candidate_name}}` and `{{vacancy_title}}` placeholders in subject and body.
+- `messages-templates` opens `Edit templates` from Prepared Messages to inspect or edit Shortlisted and Rejected templates.
+
+## How to get to it (user POV)
+
+- Click `Send email to all candidates` in the header of `/vacancies/:id`.
+- Click the per-row `Send email` icon button on a contactable candidate row in the candidate list.
+
+## Driving it with control-hr-sat
+
+Preconditions:
+
+- Isolated run `$RUN_ID` is launched and `control-hr-sat doctor --run "$RUN_ID"` passes.
+- Seeded vacancy `Field Technician — Surabaya` has both `Shortlisted` and `Rejected` templates, contactable candidates `Dewi Lestari — Shortlisted` (`dewi.lestari@example.com`) and `Rudi Hartono — Rejected` (`rudi.hartono@example.com`), plus `New`/`Flagged` undecided candidates.
+
+- **Open vacancy detail.** Navigate to `/` and open `Field Technician — Surabaya`:
+  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser goto --run "$RUN_ID" --path /`
+  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role link --name "Field Technician — Surabaya"`
+  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser wait --run "$RUN_ID" --text "Send email to all candidates"`
+- **Open Prepared messages.** Choose `Send email to all candidates`:
+  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role button --name "Send email to all candidates"`
+  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser wait --run "$RUN_ID" --text "Prepared messages"`
+  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser wait --run "$RUN_ID" --text "Next steps for Dewi Lestari"`
+  The modal shows rendered messages for `Dewi Lestari — Shortlisted` (shortlisted template) and `Rudi Hartono — Rejected` (rejected template), an exclusion summary for undecided candidates, and `Open in mail client` + `Copy` actions for each row.
+- **Capture Prepared messages proof.** Capture ARIA snapshot and screenshot while the rendered messages are visible:
+  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser snapshot --run "$RUN_ID" --out "/tmp/hr-sat-verify-evidence/$RUN_ID/prepared-messages/dialog.aria.txt"`
+  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser screenshot --run "$RUN_ID" --out "/tmp/hr-sat-verify-evidence/$RUN_ID/prepared-messages/dialog.png"`
+- **Open template editor.** Click `Edit templates` in the modal footer:
+  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role button --name "Edit templates"`
+  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser wait --run "$RUN_ID" --text "Email templates"`
+  Both `Shortlisted` and `Rejected` templates appear with their subject and body text.
+- **Close dialogs.** Close the template dialog and Prepared messages dialog with `Close`.
+
+## Gotchas
+
+- `Warehouse Supervisor — Bekasi` only seeds a `Shortlisted` template (no `Rejected` template), so opening Prepared Messages on Round 1 surfaces the `No rejected template yet` amber alert with a `Create template` CTA — useful for verifying the missing-template path.
+- Do not click `Open in mail client` in headless Chrome (`mailto:` opens an external protocol handler); verify the rendered `mailto:` link presence via the ARIA snapshot instead.
+- A shortlisted candidate with a recorded hire outcome (`hired`, `runaway`, or `declined`) is excluded from contactable candidates and counted under outcome exclusions.
