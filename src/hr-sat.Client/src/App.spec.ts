@@ -190,4 +190,26 @@ describe('App shell', () => {
 
     expect(desktopSidebar().dataset.collapsed).toBe('true')
   })
+
+  it('shows the Prepared Messages sidebar link under Active Round and highlights the active query state', async () => {
+    const mounted = await mountAt(DETAIL_PATH)
+    wrapper = mounted.wrapper
+
+    const links = Array.from(desktopSidebar().querySelectorAll('a'))
+    const activeRoundLink = links.find((link) => link.textContent?.includes('Active Round'))
+    const preparedMessagesLink = links.find((link) =>
+      link.textContent?.includes('Prepared Messages'),
+    )
+    expect(activeRoundLink, 'Active Round link').toBeDefined()
+    expect(preparedMessagesLink, 'Prepared Messages link').toBeDefined()
+    expect(preparedMessagesLink?.getAttribute('href')).toBe('/vacancies/1?messages=1')
+    expect(activeRoundLink?.classList).toContain('text-white')
+    expect(preparedMessagesLink?.classList).not.toContain('text-white')
+
+    await mounted.router.push({ name: 'vacancy-detail', params: { id: '1' }, query: { messages: '1' } })
+    await frames()
+
+    expect(activeRoundLink?.classList).not.toContain('text-white')
+    expect(preparedMessagesLink?.classList).toContain('text-white')
+  })
 })

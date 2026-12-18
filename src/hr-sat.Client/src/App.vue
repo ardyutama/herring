@@ -191,13 +191,29 @@ function onPageBeforeEnter() {
                 :to="{ name: 'vacancy-detail', params: { id: currentVacancyId } }"
                 class="flex items-center gap-2.5 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-sm font-medium no-underline transition-colors"
                 :class="
-                  route.name === 'vacancy-detail'
+                  route.name === 'vacancy-detail' && route.query.messages !== '1'
                     ? 'text-white'
                     : 'text-sidebar-foreground hover:bg-white/5 hover:text-white'
                 "
               >
                 <UIcon name="i-lucide-inbox" class="size-4 shrink-0" aria-hidden="true" />
                 <span class="truncate">Active Round</span>
+              </RouterLink>
+              <RouterLink
+                :to="{
+                  name: 'vacancy-detail',
+                  params: { id: currentVacancyId },
+                  query: { messages: '1' },
+                }"
+                class="flex items-center gap-2.5 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-sm font-medium no-underline transition-colors"
+                :class="
+                  route.name === 'vacancy-detail' && route.query.messages === '1'
+                    ? 'text-white'
+                    : 'text-sidebar-foreground hover:bg-white/5 hover:text-white'
+                "
+              >
+                <UIcon name="i-lucide-send" class="size-4 shrink-0" aria-hidden="true" />
+                <span class="truncate">Prepared Messages</span>
               </RouterLink>
             </div>
           </nav>
