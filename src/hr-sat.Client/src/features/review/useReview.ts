@@ -57,29 +57,43 @@ export function useReview(
   const outcomeError = shallowRef<string | null>(null)
   const shortlistWarningActive = shallowRef(false)
   const conflictWarning = shallowRef<ProblemMessage | null>(null)
+  // True while a cache-miss fetch for the routed candidate is in flight and the
+  // previous candidate stays mounted, so mutations must not target it.
+  const switchingCandidate = shallowRef(false)
 
   let contextToken = 0
   let detailsToken = 0
 
+  // Session-scoped per vacancy/round: lets Prev/Next swap candidates without a
+  // network round trip, and dedupes a prefetch with the navigation it precedes.
+  const detailsCache = new Map<number, CandidateDetails>()
+  const inFlightDetails = new Map<number, Promise<CandidateDetails>>()
+
   // The queue arrives filtered and ordered by the server, mirroring the
   // list's URL state (`screened=all` included) — no client-side pass.
   const reviewCandidates = computed(() => summaries.value ?? [])
-  const currentIndex = computed(() =>
+  // The routed candidate drives Prev/Next so rapid navigation advances cleanly;
+  // the displayed candidate drives the position so it updates with the header.
+  const targetIndex = computed(() =>
     reviewCandidates.value.findIndex((summary) => String(summary.id) === candidateId.value),
   )
+  const displayedIndex = computed(() => {
+    const displayedId = candidate.value ? String(candidate.value.id) : candidateId.value
+    return reviewCandidates.value.findIndex((summary) => String(summary.id) === displayedId)
+  })
   const requirements = computed(() =>
     [...(vacancy.value?.requirements ?? [])].sort((left, right) => left.position - right.position),
   )
   const requirementCount = computed(() => requirements.value.length)
   const total = computed(() => reviewCandidates.value.length)
   /** 1-based position of the current candidate; 0 while the ordering is unknown. */
-  const position = computed(() => (currentIndex.value < 0 ? 0 : currentIndex.value + 1))
+  const position = computed(() => (displayedIndex.value < 0 ? 0 : displayedIndex.value + 1))
   const previousCandidateId = computed(() =>
-    currentIndex.value > 0 ? String(reviewCandidates.value[currentIndex.value - 1]!.id) : null,
+    targetIndex.value > 0 ? String(reviewCandidates.value[targetIndex.value - 1]!.id) : null,
   )
   const nextCandidateId = computed(() =>
-    currentIndex.value >= 0 && currentIndex.value < total.value - 1
-      ? String(reviewCandidates.value[currentIndex.value + 1]!.id)
+    targetIndex.value >= 0 && targetIndex.value < total.value - 1
+      ? String(reviewCandidates.value[targetIndex.value + 1]!.id)
       : null,
   )
 
@@ -194,6 +208,7 @@ export function useReview(
       }
       vacancy.value = details
       summaries.value = list
+      prefetchAdjacent()
     } catch (error) {
       if (token !== contextToken) {
         return
@@ -202,36 +217,105 @@ export function useReview(
     }
   }
 
+  function clearDetailsCache() {
+    detailsCache.clear()
+    inFlightDetails.clear()
+  }
+
+  function fetchCandidateDetails(id: number): Promise<CandidateDetails> {
+    const existing = inFlightDetails.get(id)
+    if (existing) {
+      return existing
+    }
+    const token = contextToken
+    const request: Promise<CandidateDetails> = getCandidateDetails(
+      vacancyId.value,
+      roundId.value,
+      id,
+    )
+      .then((details) => {
+        if (token === contextToken) {
+          detailsCache.set(id, details)
+        }
+        return details
+      })
+      .finally(() => {
+        if (inFlightDetails.get(id) === request) {
+          inFlightDetails.delete(id)
+        }
+      })
+    inFlightDetails.set(id, request)
+    return request
+  }
+
+  /** Quietly warms the neighbours so Prev/Next hits the cache; failures stay silent. */
+  function prefetchAdjacent() {
+    for (const neighbour of [nextCandidateId.value, previousCandidateId.value]) {
+      const id = Number(neighbour)
+      if (neighbour === null || detailsCache.has(id) || inFlightDetails.has(id)) {
+        continue
+      }
+      fetchCandidateDetails(id).catch(() => {})
+    }
+  }
+
+  /** Swaps in a candidate atomically: details, notes draft, and per-candidate state. */
+  function applyCandidate(details: CandidateDetails) {
+    candidate.value = details
+    notes.value = details.notes ?? ''
+    notesSaveState.value = 'idle'
+    notesSavedAt.value = null
+    shortlistWarningActive.value = false
+    conflictWarning.value = null
+    savingDetails.value = false
+    detailsError.value = null
+    savingRequirementId.value = null
+    requirementError.value = null
+    decisionError.value = null
+    outcomeError.value = null
+    loadError.value = null
+  }
+
   async function loadDetails() {
     const token = ++detailsToken
     loadError.value = null
     const id = Number(candidateId.value)
     if (!Number.isFinite(id)) {
+      switchingCandidate.value = false
       loadError.value = 'Unknown candidate'
       return
     }
+
+    const cached = detailsCache.get(id)
+    if (cached) {
+      applyCandidate(cached)
+      switchingCandidate.value = false
+      prefetchAdjacent()
+      return
+    }
+
+    // Keep the outgoing candidate mounted until the next one is ready.
+    switchingCandidate.value = candidate.value !== null
     try {
-      const details = await getCandidateDetails(vacancyId.value, roundId.value, id)
+      const details = await fetchCandidateDetails(id)
       if (token !== detailsToken) {
         return
       }
-      candidate.value = details
-      notes.value = details.notes ?? ''
-      notesSaveState.value = 'idle'
-      notesSavedAt.value = null
-      detailsError.value = null
-      requirementError.value = null
+      applyCandidate(details)
+      switchingCandidate.value = false
+      prefetchAdjacent()
     } catch (error) {
       if (token !== detailsToken) {
         return
       }
+      switchingCandidate.value = false
       loadError.value = problemMessageText(problemMessage(error, 'Something went wrong'))
     }
   }
 
   async function updateDetails(payload: CandidateDetailsPayload): Promise<boolean> {
     const current = candidate.value
-    if (!current || savingDetails.value) {
+    if (!current || switchingCandidate.value || savingDetails.value) {
       return false
     }
 
@@ -240,6 +324,7 @@ export function useReview(
     conflictWarning.value = null
     try {
       const updated = await updateCandidateDetails(vacancyId.value, roundId.value, current.id, payload)
+      detailsCache.set(updated.id, updated)
       if (candidate.value?.id !== updated.id) {
         return false
       }
@@ -264,7 +349,7 @@ export function useReview(
     confirmed: boolean,
   ): Promise<boolean> {
     const current = candidate.value
-    if (!current || savingRequirementId.value !== null) {
+    if (!current || switchingCandidate.value || savingRequirementId.value !== null) {
       return false
     }
 
@@ -279,6 +364,7 @@ export function useReview(
         requirementId,
         confirmed,
       )
+      detailsCache.set(updated.id, updated)
       if (candidate.value?.id !== updated.id) {
         return false
       }
@@ -299,7 +385,7 @@ export function useReview(
 
   async function setOutcome(outcome: CandidateHireOutcome, note?: string): Promise<boolean> {
     const current = candidate.value
-    if (!current || settingOutcome.value || !canSetHireOutcome.value) {
+    if (!current || switchingCandidate.value || settingOutcome.value || !canSetHireOutcome.value) {
       return false
     }
     if (!(await saveNotes())) {
@@ -316,6 +402,7 @@ export function useReview(
         current.id,
         note?.trim() ? { outcome, note: note.trim() } : { outcome },
       )
+      detailsCache.set(updated.id, updated)
       if (candidate.value?.id !== updated.id) {
         return false
       }
@@ -353,7 +440,8 @@ export function useReview(
   /** Commits pending notes. Returns false when the save failed or was invalid. */
   async function saveNotes(): Promise<boolean> {
     const current = candidate.value
-    if (!current || !notesDirty.value || isReviewReadOnly.value) {
+    // Rapid Prev/Next must not wait on a candidate that is already on its way out.
+    if (!current || switchingCandidate.value || !notesDirty.value || isReviewReadOnly.value) {
       return true
     }
     if (notesValidationError(notes.value) !== null) {
@@ -363,6 +451,7 @@ export function useReview(
     notesSaveState.value = 'saving'
     try {
       const updated = await updateCandidateNotes(vacancyId.value, roundId.value, current.id, notes.value)
+      detailsCache.set(updated.id, updated)
       if (candidate.value?.id !== updated.id) {
         return false
       }
@@ -396,7 +485,7 @@ export function useReview(
    */
   async function decide(status: CandidateReviewStatus): Promise<ReviewDecisionResult> {
     const current = candidate.value
-    if (!current || deciding.value) {
+    if (!current || switchingCandidate.value || deciding.value) {
       return { applied: false, nextCandidateId: null }
     }
     const nextCandidateAfterDecision = nextCandidateId.value
@@ -416,6 +505,7 @@ export function useReview(
         reviewStatus: status,
         notes: notes.value,
       })
+      detailsCache.set(updated.id, updated)
       if (candidate.value?.id !== updated.id) {
         return { applied: false, nextCandidateId: null }
       }
@@ -455,31 +545,18 @@ export function useReview(
       vacancy.value = null
       summaries.value = null
       candidate.value = null
+      notes.value = ''
+      switchingCandidate.value = false
       loadError.value = null
       conflictWarning.value = null
+      clearDetailsCache()
       void loadContext()
     },
     { immediate: true },
   )
 
-  // Reload the candidate when the route param changes without leaving the view.
-  watch(
-    candidateId,
-    () => {
-      candidate.value = null
-      notes.value = ''
-      shortlistWarningActive.value = false
-      conflictWarning.value = null
-      savingDetails.value = false
-      detailsError.value = null
-      savingRequirementId.value = null
-      requirementError.value = null
-      decisionError.value = null
-      outcomeError.value = null
-      void loadDetails()
-    },
-    { immediate: true },
-  )
+  // Load the routed candidate; the previous one stays mounted until it arrives.
+  watch(candidateId, () => void loadDetails(), { immediate: true })
 
   return {
     vacancy,
@@ -510,6 +587,7 @@ export function useReview(
     outcomeError,
     canSetHireOutcome,
     load: async () => {
+      clearDetailsCache()
       await loadContext()
       await loadDetails()
     },

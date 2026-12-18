@@ -316,6 +316,21 @@ function stubApi(
   return { requests }
 }
 
+// Wraps the stubbed fetch so one candidate's details GET stays pending until released.
+function holdCandidateDetails(id: number): () => void {
+  const stubbedFetch = globalThis.fetch
+  let release: () => void = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    const held =
+      (init?.method ?? 'GET') === 'GET' && String(input).endsWith(`/candidates/${id}`)
+    return held ? gate.then(() => stubbedFetch(input, init)) : stubbedFetch(input, init)
+  })
+  return release
+}
+
 async function mountReview(
   startCandidateId = '1',
   query: Record<string, string> = {},
@@ -684,6 +699,74 @@ describe('ReviewView', () => {
 
     expect(picker.text()).toContain('references.pdf')
     expect(wrapper.find('[data-testid="pdf-page"]').attributes('data-page')).toBe('1')
+    wrapper.unmount()
+  })
+
+  it('US-17: switching candidates keeps the workspace mounted while the next one loads', async () => {
+    stubApi()
+    const releaseCandidate2 = holdCandidateDetails(2)
+    const { wrapper, router } = await mountReview()
+    await flushPromises()
+
+    await findButton(wrapper, 'Next').trigger('click')
+    await flushPromises()
+
+    // Candidate 2's GET is still in flight: no skeleton, and the header, position
+    // and action bar still show the candidate on screen.
+    expect(router.currentRoute.value.params.candidateId).toBe('2')
+    expect(wrapper.find('[aria-label="Loading review workspace"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Jane Doe')
+    expect(wrapper.text()).toContain('1 / 2')
+    expect(hasButton(wrapper, 'Shortlist')).toBe(true)
+
+    releaseCandidate2()
+    await flushPromises()
+
+    expect(wrapper.find('[aria-label="Loading review workspace"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Bob Builder')
+    expect(wrapper.text()).toContain('2 / 2')
+    wrapper.unmount()
+  })
+
+  it('US-17: going back to a mutated candidate shows its saved state without reloading', async () => {
+    const { requests } = stubApi()
+    const { wrapper } = await mountReview()
+    await flushPromises()
+
+    await wrapper.find('textarea[aria-label="Candidate notes"]').setValue('Strong on VAT')
+    await findButton(wrapper, 'Next').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Bob Builder')
+
+    await findButton(wrapper, 'Prev').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[aria-label="Loading review workspace"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Jane Doe')
+    // The details GET for candidate 1 would return empty notes: the saved note
+    // can only come from the session cache.
+    expect(
+      (wrapper.find('textarea[aria-label="Candidate notes"]').element as HTMLTextAreaElement).value,
+    ).toBe('Strong on VAT')
+    expect(
+      requests.filter((request) => request.method === 'GET' && request.url.endsWith('/candidates/1')),
+    ).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('US-17: switching candidates closes an open Candidate Details edit form', async () => {
+    stubApi()
+    const { wrapper } = await mountReview()
+    await flushPromises()
+
+    await findButton(wrapper, 'Edit').trigger('click')
+    expect(wrapper.find('input[aria-label="Candidate name"]').exists()).toBe(true)
+
+    await findButton(wrapper, 'Next').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Bob Builder')
+    expect(wrapper.find('input[aria-label="Candidate name"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
