@@ -492,7 +492,6 @@
   opacity: 0;
 }
 
-/* Vertical collapse via grid rows: the child needs `min-h-0 overflow-hidden`. */
 .herring-collapse-enter-active,
 .herring-collapse-leave-active {
   display: grid;
@@ -500,6 +499,12 @@
   transition:
     grid-template-rows 160ms var(--ease-herring),
     opacity 140ms ease-out;
+}
+
+.herring-collapse-enter-active > *,
+.herring-collapse-leave-active > * {
+  min-height: 0;
+  overflow: hidden;
 }
 
 .herring-collapse-enter-from,
