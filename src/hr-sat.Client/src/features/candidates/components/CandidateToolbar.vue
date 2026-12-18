@@ -58,36 +58,30 @@ function outcomeCountFor(value: CandidateOutcomeFilter): number {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3">
-    <!-- The toggle is pinned trailing on row one; the search wraps to its own
-         line below `lg` (shared office PCs at 1280px hit the wrap). -->
-    <div class="flex flex-wrap items-center gap-2">
-      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by review status">
-        <UButton
+  <div class="flex flex-col border-b border-line">
+    <div class="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-3.5 py-3">
+      <div class="herring-seg" role="group" aria-label="Filter by review status">
+        <button
           v-for="chip in chips"
           :key="chip.value"
-          :color="status === chip.value ? 'primary' : 'neutral'"
-          :variant="status === chip.value ? 'solid' : 'outline'"
+          type="button"
+          class="herring-seg-btn"
           :aria-pressed="status === chip.value"
-          size="sm"
-          class="rounded-full"
           @click="status = chip.value"
         >
           {{ chip.label }}
-          <span
-            class="ml-1 tabular-nums"
-            :class="status === chip.value ? 'opacity-75' : 'text-muted'"
-          >{{ countFor(chip.value) }}</span>
-        </UButton>
+          <span class="font-mono text-xs font-medium text-slate-ink tabular-nums">{{ countFor(chip.value) }}</span>
+        </button>
       </div>
       <UInput
         v-model="query"
         icon="i-lucide-search"
         :placeholder="searchPlaceholder"
         aria-label="Search candidates"
-        class="order-last w-full lg:order-none lg:ml-auto lg:w-72"
+        class="w-full lg:w-72"
+        :ui="{ base: 'h-[38px] rounded-[10px] bg-white ring-line' }"
       />
-      <div class="ml-auto flex items-center gap-2 lg:ml-0">
+      <div class="ml-auto flex items-center gap-2 max-lg:ml-0 lg:ml-0">
         <UTooltip
           :text="'No screened-out candidates in this round.'"
           :disabled="!screenedDisabled"
@@ -98,34 +92,37 @@ function outcomeCountFor(value: CandidateOutcomeFilter): number {
             :disabled="screenedDisabled"
           />
         </UTooltip>
-        <UBadge color="neutral" variant="subtle" class="tabular-nums">
-          {{ counts.screenedOut }}
-        </UBadge>
+        <span class="font-mono text-[13px] text-slate-ink tabular-nums">{{ counts.screenedOut }}</span>
       </div>
     </div>
-    <div
-      v-if="showOutcomeChips"
-      class="flex flex-wrap items-center gap-2"
-      role="group"
-      aria-label="Filter by hire outcome"
-    >
-      <span class="mr-1 text-xs font-semibold uppercase tracking-[0.06em] text-muted">Outcome</span>
-      <UButton
-        v-for="chip in outcomeChips"
-        :key="chip.value"
-        :color="outcome === chip.value ? 'primary' : 'neutral'"
-        :variant="outcome === chip.value ? 'solid' : 'outline'"
-        :aria-pressed="outcome === chip.value"
-        size="sm"
-        class="rounded-full"
-        @click="outcome = chip.value"
-      >
-        {{ chip.label }}
-        <span
-          class="ml-1 tabular-nums"
-          :class="outcome === chip.value ? 'opacity-75' : 'text-muted'"
-        >{{ outcomeCountFor(chip.value) }}</span>
-      </UButton>
-    </div>
+    <Transition name="herring-collapse">
+      <div v-if="showOutcomeChips" class="grid">
+        <div class="min-h-0 overflow-hidden">
+          <div
+            class="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-t border-line-subtle bg-[#fbfdff] px-3.5 py-2"
+            role="group"
+            aria-label="Filter by hire outcome"
+          >
+            <span class="herring-label font-medium tracking-[0.06em]">Hire outcome</span>
+            <div class="herring-seg">
+              <button
+                v-for="chip in outcomeChips"
+                :key="chip.value"
+                type="button"
+                class="herring-seg-btn"
+                :aria-pressed="outcome === chip.value"
+                @click="outcome = chip.value"
+              >
+                {{ chip.label }}
+                <span
+                  v-if="chip.value !== 'any'"
+                  class="font-mono text-xs font-medium text-slate-ink tabular-nums"
+                >{{ outcomeCountFor(chip.value) }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Transition>
   </div>
 </template>

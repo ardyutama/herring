@@ -587,7 +587,7 @@ describe('VacancyDetailView · candidate list', () => {
 
     const outcomeChips = () => wrapper.findAll('[aria-label="Filter by hire outcome"] button')
     expect(outcomeChips().map((chip) => chip.text().replace(/\s+/g, ' ').trim())).toEqual([
-      'Any outcome 3',
+      'Any outcome',
       'Bench 1',
       'Hired 1',
       'Runaway 0',

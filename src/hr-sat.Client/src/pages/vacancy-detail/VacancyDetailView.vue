@@ -197,6 +197,12 @@ const vacancyRequirements = computed(
 
 // The round manager is view UI state; the chrome flags derive over the flow's.
 const roundManagementOpen = shallowRef(false)
+// The overview strip is always open from `md` up; below it this toggles it.
+const overviewOpen = shallowRef(false)
+const progressNote = computed(() => {
+  const screenedOut = candidatesResponse.value?.counts.screenedOut ?? 0
+  return screenedOut > 0 ? `${screenedOut} screened out not counted` : 'Candidates processed'
+})
 const canOpenRound = computed(() => !isClosed.value && canCreateRound.value)
 const showRoundChrome = computed(() => rounds.value.length > 1 || roundManagementOpen.value)
 const showRoundManager = computed(
@@ -365,21 +371,28 @@ function openReview(candidate: CandidateSummary) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
-    <nav class="flex" aria-label="Breadcrumb">
+  <div class="flex flex-col gap-4">
+    <nav
+      class="flex items-center gap-2 text-[13.5px] text-slate-ink"
+      aria-label="Breadcrumb"
+    >
       <RouterLink
-        class="-ml-2 inline-flex items-center gap-2 rounded-md px-2 py-1 text-sm font-semibold text-muted transition-colors hover:bg-muted hover:text-highlighted"
+        class="inline-flex items-center gap-1 font-medium text-slate-ink transition-colors hover:text-cobalt focus-visible:outline-2 focus-visible:outline-primary"
         to="/"
       >
-        <UIcon name="i-lucide-arrow-left" class="size-4" aria-hidden="true" />
+        <UIcon name="i-lucide-chevron-left" class="size-4" aria-hidden="true" />
         Vacancies
       </RouterLink>
+      <template v-if="vacancy">
+        <span aria-hidden="true">/</span>
+        <span class="min-w-0 truncate">{{ vacancy.title }}</span>
+      </template>
     </nav>
 
     <!-- Loading -->
     <div
       v-if="viewState === 'loading'"
-      class="rounded-xl border border-default bg-default p-6 shadow-sm"
+      class="herring-card herring-skeleton-delayed p-6"
       aria-busy="true"
       aria-label="Loading vacancy"
     >
@@ -392,6 +405,7 @@ function openReview(candidate: CandidateSummary) {
 
     <UAlert
       v-else-if="viewState === 'error'"
+      class="shrink-0"
       color="error"
       variant="subtle"
       icon="i-lucide-triangle-alert"
@@ -402,179 +416,239 @@ function openReview(candidate: CandidateSummary) {
     />
 
     <template v-else-if="vacancy">
-      <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <header class="flex flex-wrap items-end justify-between gap-4">
         <div class="min-w-0">
-          <h1 class="text-2xl font-bold tracking-tight text-highlighted">{{ vacancy.title }}</h1>
-          <p class="mt-1 text-sm text-muted">Opened {{ formatDate(vacancy.openedOn) }}</p>
-        </div>
-        <div class="flex shrink-0 flex-col items-start gap-3 sm:items-end">
-          <StatusBadge :status="vacancy.status" />
-          <div class="flex flex-wrap items-center gap-3">
-            <UButton
-              v-if="showRoundManager && !roundManagementOpen"
-              color="neutral"
-              variant="ghost"
-              icon="i-lucide-layers-2"
-              @click="openRoundManager"
-            >
-              Manage rounds
-            </UButton>
-            <UButton
-              v-if="formLayoutViewState === 'ready' && !isClosed"
-              color="neutral"
-              variant="ghost"
-              icon="i-lucide-table-properties"
-              @click="openLayoutEdit()"
-            >
-              Form layout
-            </UButton>
-            <UButton
-              v-if="canImport"
-              color="neutral"
-              variant="ghost"
-              icon="i-lucide-upload"
-              @click="requestImport()"
-            >
-              Import candidates
-            </UButton>
-            <UButton
-              color="neutral"
-              variant="ghost"
-              icon="i-lucide-mail"
-              @click="openPrepared()"
-            >
-              Send email to all candidates
-            </UButton>
-            <UButton
-              v-if="!isClosed"
-              color="error"
-              variant="ghost"
-              icon="i-lucide-lock"
-              @click="requestCloseVacancy()"
-            >
-              Close vacancy
-            </UButton>
+          <div class="herring-eyebrow">{{ isClosed ? 'Closed vacancy' : 'Open vacancy' }}</div>
+          <h1 class="font-display text-[26px] leading-[1.1] font-bold tracking-[-0.01em] text-ink md:text-[32px]">
+            {{ vacancy.title }}
+          </h1>
+          <div class="mt-2 flex flex-wrap items-center gap-2.5 text-[14.5px] text-slate-ink">
+            <StatusBadge :status="vacancy.status" />
+            <span>Opened {{ formatDate(vacancy.openedOn) }}</span>
+            <template v-if="showRoundChrome">
+              <span aria-hidden="true">·</span>
+              <span>{{ activeRound ? `Round ${activeRound.roundNumber} active` : 'All rounds settled' }}</span>
+            </template>
           </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <UButton
+            v-if="showRoundManager && !roundManagementOpen"
+            color="neutral"
+            variant="ghost"
+            icon="i-lucide-layers-2"
+            class="h-[38px] rounded-[10px] px-3.5 font-semibold"
+            @click="openRoundManager"
+          >
+            Manage rounds
+          </UButton>
+          <UButton
+            v-if="canImport"
+            color="primary"
+            icon="i-lucide-upload"
+            class="h-[38px] rounded-[10px] px-4 font-semibold"
+            @click="requestImport()"
+          >
+            Import candidates
+          </UButton>
+          <UButton
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-send"
+            class="h-[38px] rounded-[10px] bg-white px-3.5 font-semibold"
+            @click="openPrepared()"
+          >
+            Send email to all candidates
+          </UButton>
+          <UButton
+            v-if="!isClosed"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-lock"
+            class="h-[38px] rounded-[10px] bg-white px-3.5 font-semibold"
+            @click="requestCloseVacancy()"
+          >
+            Close vacancy
+          </UButton>
         </div>
       </header>
 
-      <div class="grid gap-4 lg:grid-cols-2">
-        <section
-          class="flex flex-col gap-3 rounded-xl border border-default bg-default px-5 py-4 shadow-sm"
-          aria-label="Vacancy progress"
+      <button
+        type="button"
+        class="flex w-full items-center justify-between gap-2.5 rounded-[10px] border border-line bg-white px-3.5 py-2.5 text-left text-[13.5px] font-semibold text-ink md:hidden"
+        :aria-expanded="overviewOpen"
+        aria-controls="vacancy-overview"
+        @click="overviewOpen = !overviewOpen"
+      >
+        <span>
+          Vacancy overview ·
+          <span class="font-mono">{{ progress }}%</span> reviewed
+          <template v-if="roundShortage !== null">
+            · <span class="font-mono">{{ roundShortage }}</span> still needed
+          </template>
+        </span>
+        <UIcon
+          name="i-lucide-chevron-down"
+          class="size-4 shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]"
+          :class="overviewOpen ? 'rotate-180' : ''"
+          aria-hidden="true"
+        />
+      </button>
+
+      <div
+        id="vacancy-overview"
+        class="flex-col gap-3 md:flex"
+        :class="overviewOpen ? 'herring-fade-in flex' : 'hidden'"
+      >
+        <div
+          class="-mx-3.5 flex snap-x gap-2.5 overflow-x-auto px-3.5 pb-1.5 md:mx-0 md:grid md:grid-cols-2 md:gap-3 md:overflow-visible md:px-0 md:pb-0 xl:grid-cols-[1.15fr_1.35fr_1fr_1fr]"
         >
-          <div class="flex items-baseline justify-between gap-4">
-            <span class="text-sm font-medium text-muted">Candidates processed</span>
-            <span class="text-sm font-semibold tabular-nums text-highlighted">
-              {{ vacancy.progress.processedCandidates }}/{{ vacancy.progress.totalCandidates }}
-            </span>
+          <section
+            class="herring-card flex min-w-0 flex-col gap-2 p-4 max-md:w-[78%] max-md:shrink-0 max-md:snap-start"
+            aria-label="Vacancy progress"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="herring-label">Vacancy progress</h2>
+              <span class="font-mono text-[11.5px] font-medium text-slate-ink">{{ progress }}%</span>
+            </div>
+            <div class="flex flex-wrap items-baseline gap-2 font-display text-[22px] leading-[1.1] font-bold text-ink">
+              <span class="font-mono">{{ vacancy.progress.processedCandidates }}/{{ vacancy.progress.totalCandidates }}</span>
+              <small class="font-sans text-[13px] font-normal text-slate-ink">reviewed</small>
+            </div>
+            <div class="h-2 overflow-hidden rounded-full bg-track">
+              <div
+                class="h-full rounded-full bg-cobalt transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                :style="{ width: `${progress}%` }"
+              />
+            </div>
+            <p class="text-[12.5px] text-slate-ink">{{ progressNote }}</p>
+          </section>
+
+          <div class="min-w-0 max-md:w-[78%] max-md:shrink-0 max-md:snap-start [&>section]:h-full">
+            <HiringPlanSummary :hiring="vacancy.hiring" />
           </div>
-          <div class="h-1.5 overflow-hidden rounded-full bg-muted">
-            <div
-              class="h-full rounded-full bg-primary"
-              :style="{ width: `${progress}%` }"
+
+          <div class="min-w-0 max-md:w-[78%] max-md:shrink-0 max-md:snap-start [&>section]:h-full">
+            <FormLayoutSummary
+              :state="formLayoutViewState"
+              :layout="formLayoutMapping"
+              :load-error="formLayoutLoadError"
+              :can-edit="!isClosed"
+              @edit="openLayoutEdit()"
+              @retry="loadFormLayout"
             />
           </div>
-        </section>
 
-        <HiringPlanSummary :hiring="vacancy.hiring" />
+          <div class="min-w-0 max-md:w-[78%] max-md:shrink-0 max-md:snap-start [&>section]:h-full">
+            <ScreeningSection
+              :state="screeningFlow.viewState.value"
+              :rule-count="screeningFlow.ruleCount.value"
+              :load-error="screeningFlow.loadError.value"
+              :has-header-snapshot="(formLayoutMapping?.headerSnapshot.length ?? 0) > 0"
+              :screened-out-count="candidatesResponse?.counts.screenedOut ?? null"
+              :round-name="selectedRound ? roundDisplayName(selectedRound) : null"
+              @edit="screeningFlow.openEditor"
+              @retry="screeningFlow.load"
+            />
+          </div>
+        </div>
+
+        <div
+          v-if="vacancyRequirements.length > 0"
+          class="flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label="Skills requirements"
+        >
+          <span class="herring-label mr-1 shrink-0 font-medium">Vacancy requirements</span>
+          <span
+            v-for="(requirement, index) in vacancyRequirements"
+            :key="requirement"
+            class="herring-chip"
+          >
+            <span class="font-mono text-[11px] font-semibold text-cobalt">{{ index + 1 }}</span>
+            {{ requirement }}
+          </span>
+        </div>
       </div>
 
-      <RoundList
-        v-if="showRoundChrome"
-        :rounds="rounds"
-        :selected-round-id="selectedRoundId"
-        :can-create-round="canOpenRound"
-        :creating="creatingRound"
-        @select="selectRound"
-        @create="openCreateRound"
-        @close="requestCloseRound"
-      />
-
-      <FormLayoutSummary
-        :state="formLayoutViewState"
-        :layout="formLayoutMapping"
-        :load-error="formLayoutLoadError"
-        :can-edit="!isClosed"
-        @edit="openLayoutEdit()"
-        @retry="loadFormLayout"
-      />
-
-      <ScreeningSection
-        :state="screeningFlow.viewState.value"
-        :rule-count="screeningFlow.ruleCount.value"
-        :load-error="screeningFlow.loadError.value"
-        :has-header-snapshot="(formLayoutMapping?.headerSnapshot.length ?? 0) > 0"
-        :screened-out-count="candidatesResponse?.counts.screenedOut ?? null"
-        :round-name="selectedRound ? roundDisplayName(selectedRound) : null"
-        @edit="screeningFlow.openEditor"
-        @retry="screeningFlow.load"
-      />
-
-      <HiringPlanSummary variant="context" :hiring="vacancy.hiring" />
-
-      <section
-        class="overflow-hidden rounded-xl border border-default bg-default shadow-sm"
-        :class="candidateSectionFlush ? 'p-0' : 'p-3'"
-        aria-label="Candidates"
-      >
-        <div v-if="canPromote" class="flex justify-end border-b border-default px-5 py-3">
-          <UButton
-            color="primary"
-            variant="soft"
-            icon="i-lucide-arrow-up-right"
-            @click="openPromoteDialog"
-          >
-            Promote from…
-          </UButton>
-        </div>
-        <!-- Shape-matched table skeleton (ADR-0008 decision 14) -->
-        <div
-          v-if="listState.kind === 'loading'"
-          class="flex flex-col p-2"
-          aria-busy="true"
-          aria-label="Loading candidates"
+      <div class="herring-card overflow-hidden">
+        <RoundList
+          v-if="showRoundChrome"
+          :rounds="rounds"
+          :selected-round-id="selectedRoundId"
+          :can-create-round="canOpenRound"
+          :creating="creatingRound"
+          @select="selectRound"
+          @create="openCreateRound"
+          @close="requestCloseRound"
         >
-          <div class="flex items-center gap-4 border-b border-default px-3 pb-3 pt-1">
-            <USkeleton class="h-3 w-24" />
-            <USkeleton class="h-3 w-20" />
-            <USkeleton class="h-3 w-28" />
-            <USkeleton class="h-3 w-16" />
-          </div>
+          <template #actions>
+            <UButton
+              v-if="canPromote"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              icon="i-lucide-layers"
+              @click="openPromoteDialog"
+            >
+              Promote from…
+            </UButton>
+          </template>
+        </RoundList>
+
+        <HiringPlanSummary variant="context" :hiring="vacancy.hiring" />
+
+        <section
+          :class="candidateSectionFlush ? 'p-0' : 'p-3'"
+          aria-label="Candidates"
+        >
+          <!-- Shape-matched table skeleton (ADR-0008 decision 14) -->
           <div
-            v-for="n in 4"
-            :key="n"
-            class="flex items-center gap-4 border-b border-default px-3 py-4 last:border-b-0"
+            v-if="listState.kind === 'loading'"
+            class="herring-skeleton-delayed flex flex-col p-2"
+            aria-busy="true"
+            aria-label="Loading candidates"
           >
-            <USkeleton class="h-4 w-1/4" />
-            <USkeleton class="h-4 w-12" />
-            <USkeleton class="h-4 w-1/3" />
-            <USkeleton class="h-5 w-20 rounded-full" />
+            <div class="flex items-center gap-4 border-b border-line-subtle px-3 pb-3 pt-1">
+              <USkeleton class="h-3 w-24" />
+              <USkeleton class="h-3 w-20" />
+              <USkeleton class="h-3 w-28" />
+              <USkeleton class="h-3 w-16" />
+            </div>
+            <div
+              v-for="n in 4"
+              :key="n"
+              class="flex items-center gap-4 border-b border-line-subtle px-3 py-4 last:border-b-0"
+            >
+              <USkeleton class="h-4 w-1/4" />
+              <USkeleton class="h-4 w-12" />
+              <USkeleton class="h-4 w-1/3" />
+              <USkeleton class="h-5 w-20 rounded-full" />
+            </div>
           </div>
-        </div>
 
-        <UAlert
-          v-else-if="listState.kind === 'error'"
-          color="error"
-          variant="subtle"
-          icon="i-lucide-triangle-alert"
-          title="Couldn't load candidates"
-          :description="candidatesError ?? undefined"
-          role="alert"
-          :actions="[{ label: 'Try again', color: 'error', variant: 'outline', onClick: loadCandidates }]"
-        />
+          <UAlert
+            v-else-if="listState.kind === 'error'"
+            class="shrink-0"
+            color="error"
+            variant="subtle"
+            icon="i-lucide-triangle-alert"
+            title="Couldn't load candidates"
+            :description="candidatesError ?? undefined"
+            role="alert"
+            :actions="[{ label: 'Try again', color: 'error', variant: 'outline', onClick: loadCandidates }]"
+          />
 
-        <CandidateListFallback
-          v-else-if="listState.kind === 'empty'"
-          :state="listState"
-          :can-open-round="canOpenRound"
-          @open-round="openCreateRound"
-          @import="requestImport()"
-          @clear-filters="clearFilters"
-        />
+          <CandidateListFallback
+            v-else-if="listState.kind === 'empty'"
+            :state="listState"
+            :can-open-round="canOpenRound"
+            @open-round="openCreateRound"
+            @import="requestImport()"
+            @clear-filters="clearFilters"
+          />
 
-        <template v-else-if="candidatesResponse">
-          <div class="border-b border-default px-5 py-3">
+          <template v-else-if="candidatesResponse">
             <CandidateToolbar
               v-model:status="statusFilter"
               v-model:outcome="outcomeFilter"
@@ -583,43 +657,42 @@ function openReview(candidate: CandidateSummary) {
               :counts="candidatesResponse.counts"
               :has-form-layout="formLayoutViewState === 'ready'"
             />
-          </div>
-          <CandidateList
-            v-if="listState.kind === 'ready'"
-            :vacancy-id="id"
-            :candidates="candidatesResponse.items"
-            :requirements="vacancyRequirements"
-            :received-sort="receivedSort"
-            :page="page"
-            :page-size="candidatesResponse.pageSize"
-            :total="candidatesResponse.filteredTotal"
-            :pending="candidatesPending"
-            :readonly="candidatesReadonly"
-            @remove="requestDeleteCandidate"
-            @review="openReview"
-            @send="openPrepared"
-            @toggle-received-sort="toggleReceivedSort"
-            @update:page="page = $event"
-          />
-          <CandidateListFallback
-            v-else
-            :state="listState"
-            :can-open-round="canOpenRound"
-            @open-round="openCreateRound"
-            @import="requestImport()"
-            @clear-filters="clearFilters"
-            @show-screened="screenedAll = true"
-            @back-to-first-page="backToFirstPage"
-          />
-        </template>
-      </section>
+            <CandidateList
+              v-if="listState.kind === 'ready'"
+              :vacancy-id="id"
+              :candidates="candidatesResponse.items"
+              :received-sort="receivedSort"
+              :page="page"
+              :page-size="candidatesResponse.pageSize"
+              :total="candidatesResponse.filteredTotal"
+              :pending="candidatesPending"
+              :readonly="candidatesReadonly"
+              @remove="requestDeleteCandidate"
+              @review="openReview"
+              @send="openPrepared"
+              @toggle-received-sort="toggleReceivedSort"
+              @update:page="page = $event"
+            />
+            <CandidateListFallback
+              v-else
+              :state="listState"
+              :can-open-round="canOpenRound"
+              @open-round="openCreateRound"
+              @import="requestImport()"
+              @clear-filters="clearFilters"
+              @show-screened="screenedAll = true"
+              @back-to-first-page="backToFirstPage"
+            />
+          </template>
+        </section>
+      </div>
 
       <section
         v-if="results && results.length > 0"
-        class="overflow-hidden rounded-xl border border-default bg-default py-2 shadow-sm"
+        class="herring-card overflow-hidden py-2"
         aria-label="Last import results"
       >
-        <h2 class="border-b border-default px-5 pb-3 pt-2 text-xs font-semibold uppercase tracking-[0.06em] text-muted">
+        <h2 class="herring-label border-b border-line-subtle px-5 pb-3 pt-2">
           Last import
         </h2>
         <ImportResultList :results="results" />
