@@ -1106,7 +1106,7 @@ describe('ReviewView', () => {
 
     const outcomes = wrapper.find('[aria-label="Hire outcomes"]')
     expect(outcomes.exists()).toBe(true)
-    expect(wrapper.find('button[aria-label="Set hire outcome"]').text()).toContain('Set outcome')
+    expect(wrapper.find('button[aria-label="Hire outcome: Bench"]').text()).toContain('Hire outcome: Bench')
 
     await openOutcomeMenu(wrapper)
     expect(findMenuItem('Mark Hired').text()).toContain('⇧H')
@@ -1538,7 +1538,7 @@ describe('ReviewView', () => {
 
     // Hire outcome remains enabled because the vacancy is still open.
     expect(wrapper.find('[aria-label="Hire outcomes"]').exists()).toBe(true)
-    const outcomeTrigger = wrapper.find('[aria-label="Set hire outcome"]')
+    const outcomeTrigger = wrapper.find('button[aria-label="Hire outcome: Bench"]')
     expect(outcomeTrigger.attributes('disabled')).toBeUndefined()
     wrapper.unmount()
   })

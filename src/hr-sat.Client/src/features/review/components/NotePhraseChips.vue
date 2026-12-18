@@ -33,22 +33,20 @@ function onInsert(phrase: NotePhrase) {
       :key="group.id"
       class="flex flex-wrap items-center gap-2"
     >
-      <span class="text-xs text-muted">{{ group.label }}:</span>
+      <span class="herring-label">{{ group.label }}</span>
       <UButton
         v-for="phrase in group.phrases"
         :key="phrase.index"
         size="xs"
         color="neutral"
-        variant="soft"
+        variant="outline"
+        class="rounded-full border border-line bg-white py-1 pl-1.5 pr-2.5 text-[12.5px] font-medium text-ink hover:border-cobalt hover:bg-cobalt-tint"
         :disabled="props.disabled"
         :title="`Press Alt+${phrase.index} while Notes is focused`"
         @click="onInsert(phrase)"
       >
+        <kbd class="herring-kbd" aria-hidden="true">Alt+{{ phrase.index }}</kbd>
         {{ phrase.text }}
-        <kbd
-          class="rounded border border-current/40 px-1 text-[0.6rem] font-semibold opacity-70"
-          aria-hidden="true"
-        >Alt+{{ phrase.index }}</kbd>
       </UButton>
     </div>
   </div>

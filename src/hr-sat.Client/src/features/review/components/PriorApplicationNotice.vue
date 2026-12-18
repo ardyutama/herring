@@ -11,14 +11,12 @@ const sentence = computed(() => formatPriorApplications(props.applications))
 </script>
 
 <template>
-  <UAlert
+  <div
     v-if="sentence"
     data-testid="prior-application-notice"
-    color="neutral"
-    variant="subtle"
-    icon="i-lucide-history"
-    title="Prior application"
-    :description="sentence"
-    class="shrink-0"
-  />
+    class="flex items-start gap-2.5 bg-[#e3edfd] px-5 py-2.5 text-[13.5px] text-[#0b3382]"
+  >
+    <UIcon name="i-lucide-history" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+    <p class="m-0"><span class="font-bold">Prior application.</span> {{ sentence }}</p>
+  </div>
 </template>
