@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, shallowRef, toRef, useTemplateRef } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, shallowRef, toRef, useTemplateRef, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import StatusBadge from '@/features/vacancies/components/StatusBadge.vue'
 import HiringPlanSummary from '@/features/vacancies/components/HiringPlanSummary.vue'
 import ImportDialog from '@/features/import/components/ImportDialog.vue'
@@ -19,8 +19,9 @@ import CloseRoundDialog from '@/features/intake-rounds/components/CloseRoundDial
 import { useIntakeRounds, roundDisplayName } from '@/features/intake-rounds/useIntakeRounds'
 import PromoteCandidatesDialog from '@/features/promote-candidates/components/PromoteCandidatesDialog.vue'
 import { usePromoteCandidates } from '@/features/promote-candidates/usePromoteCandidates'
-import EmailTemplatesDialog from '@/features/email-templates/components/EmailTemplatesDialog.vue'
+import EmailTemplatesPanel from '@/features/email-templates/components/EmailTemplatesPanel.vue'
 import PreparedMessageListDialog from '@/features/prepared-messages/components/PreparedMessageListDialog.vue'
+import type { PreparedMessageAudience } from '@/features/prepared-messages/format'
 import ScreeningSection from '@/features/screening/components/ScreeningSection.vue'
 import ScreeningRulesDialog from '@/features/screening/components/ScreeningRulesDialog.vue'
 import { useScreeningRules } from '@/features/screening/useScreeningRules'
@@ -47,6 +48,7 @@ const props = defineProps<{
   id: string
 }>()
 
+const route = useRoute()
 const router = useRouter()
 const vacancyId = toRef(props, 'id')
 
@@ -197,7 +199,6 @@ const vacancyRequirements = computed(
 
 // The round manager is view UI state; the chrome flags derive over the flow's.
 const roundManagementOpen = shallowRef(false)
-// The overview strip is always open from `md` up; below it this toggles it.
 const overviewOpen = shallowRef(false)
 const progressNote = computed(() => {
   const screenedOut = candidatesResponse.value?.counts.screenedOut ?? 0
@@ -245,34 +246,62 @@ const messagingSummaries = messaging.messagingSummary.summaries
 // Dialog v-models destructure to the top level (see the import console above).
 const {
   preparedOpen,
-  emailTemplatesOpen,
-  sendCandidates,
+  activeTab: preparedActiveTab,
+  audience: preparedAudience,
+  isSingleScope,
   sendRoundName,
   openPrepared,
-  openEmailTemplates,
 } = messaging
 
-// The dialog emits save/remove; the view owns the try/catch and settles the
-// outcome back through the dialog's exposed handles (canonical form-dialog seam).
-const emailTemplatesDialog = useTemplateRef<InstanceType<typeof EmailTemplatesDialog>>(
-  'emailTemplatesDialog',
+function initialAudienceFromStatus(): PreparedMessageAudience {
+  if (statusFilter.value === 'shortlisted' || statusFilter.value === 'rejected') {
+    return statusFilter.value
+  }
+  return 'all'
+}
+
+watch(
+  () => route.query.messages,
+  (messagesParam, previousParam) => {
+    if (messagesParam === '1') {
+      openPrepared(undefined, initialAudienceFromStatus())
+    } else if (previousParam === '1') {
+      preparedOpen.value = false
+    }
+  },
+  { immediate: true },
+)
+
+let leavingFromPrepared = false
+
+watch(preparedOpen, (isOpen) => {
+  if (!isOpen && !leavingFromPrepared && route.query.messages !== undefined) {
+    const nextQuery = { ...route.query }
+    delete nextQuery.messages
+    void router.replace({ query: nextQuery })
+  }
+  leavingFromPrepared = false
+})
+
+const emailTemplatesPanel = useTemplateRef<InstanceType<typeof EmailTemplatesPanel>>(
+  'emailTemplatesPanel',
 )
 
 async function onEmailTemplateSave(kind: EmailTemplateKind, payload: EmailTemplateWritePayload) {
   try {
-    await emailTemplates.save(kind, payload)
-    emailTemplatesDialog.value?.saveSucceeded()
+    await messaging.saveTemplate(kind, payload)
+    emailTemplatesPanel.value?.saveSucceeded(kind)
   } catch (error) {
-    emailTemplatesDialog.value?.saveFailed(error)
+    emailTemplatesPanel.value?.saveFailed(kind, error)
   }
 }
 
 async function onEmailTemplateRemove(kind: EmailTemplateKind) {
   try {
-    await emailTemplates.remove(kind)
-    emailTemplatesDialog.value?.removeSettled(kind)
+    await messaging.removeTemplate(kind)
+    emailTemplatesPanel.value?.removeSettled(kind)
   } catch (error) {
-    emailTemplatesDialog.value?.removeSettled(kind, error)
+    emailTemplatesPanel.value?.removeSettled(kind, error)
   }
 }
 
@@ -301,6 +330,7 @@ const {
 } = useActionDialog()
 
 function openReviewFromPrepared(candidate: CandidateSummary) {
+  leavingFromPrepared = true
   preparedOpen.value = false
   openReview(candidate)
 }
@@ -456,9 +486,9 @@ function openReview(candidate: CandidateSummary) {
             variant="outline"
             icon="i-lucide-send"
             class="h-[38px] rounded-[10px] bg-white px-3.5 font-semibold"
-            @click="openPrepared()"
+            @click="openPrepared(undefined, initialAudienceFromStatus())"
           >
-            Send email to all candidates
+            Send email
           </UButton>
           <UButton
             v-if="!isClosed"
@@ -602,7 +632,6 @@ function openReview(candidate: CandidateSummary) {
           :class="candidateSectionFlush ? 'p-0' : 'p-3'"
           aria-label="Candidates"
         >
-          <!-- Shape-matched table skeleton (ADR-0008 decision 14) -->
           <div
             v-if="listState.kind === 'loading'"
             class="herring-skeleton-delayed flex flex-col p-2"
@@ -789,42 +818,43 @@ function openReview(candidate: CandidateSummary) {
     />
     <PreparedMessageListDialog
       v-model:open="preparedOpen"
-      :candidate-count="sendCandidates.length"
+      v-model:active-tab="preparedActiveTab"
+      v-model:audience="preparedAudience"
+      :vacancy-title="vacancy?.title ?? ''"
       :round-name="sendRoundName"
+      :single-candidate="isSingleScope"
       :view-state="preparedMessages.viewState.value"
       :load-error="preparedMessages.loadError.value"
       :rows="preparedMessages.rows.value"
-      :contactable-count="preparedMessages.contactableCount.value"
       :missing-email="preparedMessages.missingEmail.value"
       :excluded-undecided="preparedMessages.excludedUndecided.value"
       :excluded-outcome="preparedMessages.excludedOutcome.value"
+      :excluded-screened-out="preparedMessages.excludedScreenedOut.value"
       :missing-template-kinds="preparedMessages.missingTemplateKinds.value"
       :copied-candidate-id="preparedMessages.copiedCandidateId.value"
-      @edit-templates="openEmailTemplates"
       @open-review="openReviewFromPrepared"
       @retry="preparedMessages.retry"
       @copy="preparedMessages.copy"
       @reload="preparedMessages.load"
-    />
-    <EmailTemplatesDialog
-      v-if="vacancy"
-      ref="emailTemplatesDialog"
-      v-model:open="emailTemplatesOpen"
-      :vacancy-id="id"
-      :vacancy-title="vacancy.title"
-      :opened-on="vacancy.openedOn"
-      :status="vacancy.status"
-      :candidates="messagingSummaries ?? []"
-      :templates="emailTemplates.templates.value"
-      :load-error="emailTemplates.loadError.value"
-      :view-state="emailTemplates.viewState.value"
-      :saving="emailTemplates.saving.value"
-      :deleting="emailTemplates.deleting.value"
-      :sources="emailTemplates.sources.value"
-      @reload="emailTemplates.load"
-      @load-sources="emailTemplates.loadSources"
-      @save="onEmailTemplateSave"
-      @remove="onEmailTemplateRemove"
-    />
+    >
+      <template #templates>
+        <EmailTemplatesPanel
+          v-if="vacancy"
+          ref="emailTemplatesPanel"
+          :vacancy-id="id"
+          :status="vacancy.status"
+          :round-candidates="messagingSummaries ?? []"
+          :templates="emailTemplates.templates.value"
+          :load-error="emailTemplates.loadError.value"
+          :view-state="emailTemplates.viewState.value"
+          :saving="emailTemplates.saving.value"
+          :deleting="emailTemplates.deleting.value"
+          :sources="emailTemplates.sources.value"
+          @reload="emailTemplates.load"
+          @save="onEmailTemplateSave"
+          @remove="onEmailTemplateRemove"
+        />
+      </template>
+    </PreparedMessageListDialog>
   </div>
 </template>

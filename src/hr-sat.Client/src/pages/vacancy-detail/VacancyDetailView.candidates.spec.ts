@@ -61,7 +61,7 @@ describe('VacancyDetailView · candidate list', () => {
     expect(wrapper.text()).toContain('Opened')
     const sendAll = wrapper
       .findAll('button')
-      .find((button) => button.text().includes('Send email to all candidates'))
+      .find((button) => button.text().trim() === 'Send email')
     expect(sendAll).toBeDefined()
     expect((sendAll!.element as HTMLButtonElement).disabled).toBe(false)
 

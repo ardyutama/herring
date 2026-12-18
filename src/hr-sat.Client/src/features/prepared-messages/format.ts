@@ -1,5 +1,30 @@
 import type { CandidateSummary } from '@/features/candidates/api'
 
+export type PreparedMessageAudience = 'all' | 'shortlisted' | 'rejected'
+export type PreparedMessageTab = 'messages' | 'templates'
+
+export interface PreparedPool {
+  contactable: CandidateSummary[]
+  missingEmail: CandidateSummary[]
+  screenedOut: CandidateSummary[]
+  undecided: CandidateSummary[]
+  outcomeRecorded: CandidateSummary[]
+}
+
+export interface PreparedSummaryCounts {
+  ready: number
+  undecided: number
+  outcomeRecorded: number
+  screenedOut: number
+  missingEmail: number
+}
+
+export interface PreparedSummaryParts {
+  readyCount: number
+  leftOutCount: number
+  reasons: string[]
+}
+
 export function mailtoHref(to: string, subject: string, body: string): string {
   const encodedBody = encodeURIComponent(body.replace(/\r\n/g, '\n')).replace(/%0A/g, '%0D%0A')
   return `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodedBody}`
@@ -9,34 +34,68 @@ export function clipboardText(to: string, subject: string, body: string): string
   return `To: ${to}\nSubject: ${subject}\n\n${body}`
 }
 
-export function exclusionSummary(
-  contactable: number,
-  total: number,
-  undecided: number,
-  outcomeRecorded: number,
-): string | null {
-  if (undecided === 0 && outcomeRecorded === 0) {
-    return null
+export function filterCandidatesByAudience(
+  candidates: readonly CandidateSummary[],
+  audience: PreparedMessageAudience,
+): CandidateSummary[] {
+  if (audience === 'all') {
+    return [...candidates]
   }
-  const reasons: string[] = []
-  if (undecided > 0) {
-    reasons.push(`${undecided} ${undecided === 1 ? 'is' : 'are'} new or flagged`)
-  }
-  if (outcomeRecorded > 0) {
-    reasons.push(
-      `${outcomeRecorded} already ${outcomeRecorded === 1 ? 'has' : 'have'} a hire outcome`,
-    )
-  }
-  return `Contacting ${contactable} of ${total} ${total === 1 ? 'candidate' : 'candidates'} — ${reasons.join(', ')}.`
+  return candidates.filter((candidate) => candidate.reviewStatus === audience)
 }
 
-export function scopeDescription(candidateCount: number, roundName: string): string {
-  return `${candidateCount} ${candidateCount === 1 ? 'candidate' : 'candidates'} in ${roundName}`
+export function partitionPreparedPool(candidates: readonly CandidateSummary[]): PreparedPool {
+  const pool: PreparedPool = {
+    contactable: [],
+    missingEmail: [],
+    screenedOut: [],
+    undecided: [],
+    outcomeRecorded: [],
+  }
+
+  for (const candidate of candidates) {
+    if (candidate.screenedOut) {
+      pool.screenedOut.push(candidate)
+    } else if (candidate.reviewStatus === 'new' || candidate.reviewStatus === 'flagged') {
+      pool.undecided.push(candidate)
+    } else if (candidate.reviewStatus === 'shortlisted' && candidate.hireOutcome !== 'none') {
+      pool.outcomeRecorded.push(candidate)
+    } else if (!candidate.contactEmail) {
+      pool.missingEmail.push(candidate)
+    } else {
+      pool.contactable.push(candidate)
+    }
+  }
+
+  return pool
+}
+
+export function preparedSummaryParts(counts: PreparedSummaryCounts): PreparedSummaryParts {
+  const reasons: string[] = []
+  if (counts.undecided > 0) {
+    reasons.push(`${counts.undecided} undecided (New/Flagged)`)
+  }
+  if (counts.outcomeRecorded > 0) {
+    reasons.push(`${counts.outcomeRecorded} with a Hire Outcome`)
+  }
+  if (counts.screenedOut > 0) {
+    reasons.push(`${counts.screenedOut} screened out`)
+  }
+  if (counts.missingEmail > 0) {
+    reasons.push(`${counts.missingEmail} without an email address`)
+  }
+
+  return {
+    readyCount: counts.ready,
+    leftOutCount:
+      counts.undecided + counts.outcomeRecorded + counts.screenedOut + counts.missingEmail,
+    reasons,
+  }
 }
 
 export function sendScope(
   target: CandidateSummary | null,
-  roundCandidates: CandidateSummary[],
-): CandidateSummary[] {
+  roundCandidates: CandidateSummary[] | null,
+): CandidateSummary[] | null {
   return target === null ? roundCandidates : [target]
 }

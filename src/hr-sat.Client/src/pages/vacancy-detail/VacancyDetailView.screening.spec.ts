@@ -767,13 +767,13 @@ describe('VacancyDetailView · screening rules (issue 03)', () => {
 
     const sendAll = wrapper
       .findAll('button')
-      .find((button) => button.text().includes('Send email to all candidates'))
-    expect(sendAll, 'a Send email to all candidates button').toBeDefined()
+      .find((button) => button.text().trim() === 'Send email')
+    expect(sendAll, 'a Send email button').toBeDefined()
     await sendAll!.trigger('click')
     await flushPromises()
 
     // 101, not the paged list's 100.
-    expect(topDialog().textContent).toContain('101 candidates in Round 1')
+    expect(topDialog().textContent).toContain('101 left out: 101 undecided (New/Flagged)')
     wrapper.unmount()
   })
 

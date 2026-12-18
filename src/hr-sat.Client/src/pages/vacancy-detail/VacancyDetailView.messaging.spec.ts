@@ -6,6 +6,7 @@ import {
   candidateSummary,
   jsonResponse,
   mountView,
+  mountViewWithQuery,
   pagedCandidates,
   stubFetch,
   toastAdd,
@@ -18,11 +19,6 @@ vi.mock('@nuxt/ui/composables/useToast', () => ({
   useToast: () => ({ add: toastAdd }),
 }))
 
-// The messaging scenarios live at the console seam —
-// features/vacancy-detail/messagingConsole.spec.ts. This spec keeps only page
-// wiring: the CandidateList send affordance, the entries into the two dialogs,
-// and the router navigation out of the prepared list (ticket:
-// messaging-console-seam, grill decision 7).
 describe('VacancyDetailView · messaging (US-19)', () => {
   /** Serves the candidates list plus the email-templates endpoints; anything else still throws via stubFetch. */
   function emailTemplatesFetch(
@@ -37,9 +33,7 @@ describe('VacancyDetailView · messaging (US-19)', () => {
   ): FetchHandler {
     return (url, init) => {
       if (url.endsWith('/vacancies/1/email-templates')) {
-        return Promise.resolve(
-          jsonResponse(options.templates?.() ?? []),
-        )
+        return Promise.resolve(jsonResponse(options.templates?.() ?? []))
       }
       if (init?.method === 'PUT' && url.includes('/email-templates/')) {
         const kind = url.slice(url.lastIndexOf('/') + 1)
@@ -65,8 +59,6 @@ describe('VacancyDetailView · messaging (US-19)', () => {
           ),
         )
       }
-      // Row send buttons read the paged list; the send dialogs read the
-      // unpaged messaging summary — the same fixture feeds both.
       if (url.includes('/rounds/1/candidates')) {
         return Promise.resolve(jsonResponse(pagedCandidates(options.candidates?.() ?? [])))
       }
@@ -96,12 +88,21 @@ describe('VacancyDetailView · messaging (US-19)', () => {
     return button as HTMLButtonElement
   }
 
-  /** Opens the prepared-messages dialog through the header's Send To All button. */
+  function tabIn(root: Element, text: string): HTMLButtonElement {
+    const tab = Array.from(root.querySelectorAll('[role="tab"]')).find((candidate) =>
+      candidate.textContent?.includes(text),
+    )
+    if (!tab) {
+      throw new Error(`Expected a "${text}" tab`)
+    }
+    return tab as HTMLButtonElement
+  }
+
   async function openPreparedMessagesDialog(wrapper: VueWrapper) {
     const button = wrapper
       .findAll('button')
-      .find((candidate) => candidate.text().includes('Send email to all candidates'))
-    expect(button, 'a Send email to all candidates button').toBeDefined()
+      .find((candidate) => candidate.text().trim() === 'Send email')
+    expect(button, 'a Send email button').toBeDefined()
     await button!.trigger('click')
     await flushPromises()
   }
@@ -182,7 +183,17 @@ describe('VacancyDetailView · messaging (US-19)', () => {
       }
     }
 
-    it('US-19: the row send action opens the prepared dialog scoped to that candidate', async () => {
+    function rejectedTemplate() {
+      return {
+        id: 2,
+        vacancyId: 1,
+        kind: 'rejected',
+        subject: 'Thank you, {{candidate_name}}',
+        body: 'Hi {{candidate_name}}, thank you for applying.',
+      }
+    }
+
+    it('US-19: the row send action opens Prepared Messages scoped to that candidate', async () => {
       stubFetch(
         () => vacancyDetails(),
         emailTemplatesFetch({
@@ -198,46 +209,91 @@ describe('VacancyDetailView · messaging (US-19)', () => {
       await bobRow!.find('button[aria-label="Send email"]').trigger('click')
       await flushPromises()
 
-      // Scope wiring: the dialog serves that one candidate. Its content is
-      // console-seam behavior, covered by messagingConsole.spec.ts.
       const dialog = topDialog()
-      expect(dialog.textContent).toContain('Prepared messages')
-      expect(dialog.textContent).toContain('1 candidate in Round 1')
+      expect(dialog.textContent).toContain('Prepared Messages')
+      expect(dialog.textContent).toContain('Welder · Round 1')
+      expect(dialog.querySelector('[aria-label="Audience"]')).toBeNull()
+      expect(dialog.textContent).toContain('1 message ready.')
       expect(dialog.textContent).toContain('Bob Builder')
       wrapper.unmount()
     })
 
-    it('US-19: Send To All opens the prepared dialog scoped to the round', async () => {
+    it('US-19: Send email opens Prepared Messages scoped to the round and carries active shortlisted/rejected filter into Audience', async () => {
+      stubFetch(
+        () => vacancyDetails(),
+        emailTemplatesFetch({
+          templates: () => [shortlistedTemplate(), rejectedTemplate()],
+          candidates: () => [
+            candidateSummary(1),
+            bobSummary({ contactEmail: 'bob@example.com' }),
+            candidateSummary(3, {
+              sourceSenderName: 'Carol Welder',
+              sourceSenderEmail: 'carol@example.com',
+              reviewStatus: 'rejected',
+              contactEmail: 'carol@example.com',
+            }),
+          ],
+          onRender: (body) => {
+            const { candidateId } = body as { candidateId: number }
+            return candidateId === 2
+              ? { subject: 'Good news, Bob Builder', body: 'Hi Bob' }
+              : { subject: 'Thank you, Carol Welder', body: 'Hi Carol' }
+          },
+        }),
+      )
+
+      const { wrapper } = await mountViewWithQuery('1', { status: 'rejected' })
+      await flushPromises()
+      await openPreparedMessagesDialog(wrapper)
+
+      const dialog = topDialog()
+      expect(dialog.textContent).toContain('Prepared Messages')
+      expect(dialog.textContent).toContain('Welder · Round 1')
+      expect(dialog.querySelector('[aria-label="Audience"]')?.textContent).toContain('Rejected')
+      expect(dialog.textContent).toContain('Thank you, Carol Welder')
+      expect(dialog.textContent).not.toContain('Good news, Bob Builder')
+      wrapper.unmount()
+    })
+
+    it('US-19: ?messages=1 opens Prepared Messages automatically and closing removes the query param', async () => {
       stubFetch(
         () => vacancyDetails(),
         emailTemplatesFetch({
           templates: () => [shortlistedTemplate()],
-          candidates: () => [candidateSummary(1), bobSummary({ contactEmail: 'bob@example.com' })],
+          candidates: () => [bobSummary({ contactEmail: 'bob@example.com' })],
         }),
       )
 
-      const { wrapper } = mountView()
+      const { router, wrapper } = await mountViewWithQuery('1', { messages: '1' })
       await flushPromises()
-      await openPreparedMessagesDialog(wrapper)
 
-      // Scope wiring: the round's full list, not one candidate.
       const dialog = topDialog()
-      expect(dialog.textContent).toContain('Prepared messages')
-      expect(dialog.textContent).toContain('2 candidates in Round 1')
+      expect(dialog.textContent).toContain('Prepared Messages')
+      expect(dialog.textContent).toContain('Good news, Bob Builder')
+
+      await new DOMWrapper(buttonIn(dialog, 'Done')).trigger('click')
+      await flushPromises()
+
+      expect(router.currentRoute.value.query.messages).toBeUndefined()
+      await vi.waitFor(() => {
+        expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+      })
       wrapper.unmount()
     })
 
-    it('US-19: Edit templates opens the email templates dialog', async () => {
+    it('US-19: Edit Templates tab renders the inline email templates panel', async () => {
       stubFetch(() => vacancyDetails(), emailTemplatesFetch())
 
       const { wrapper } = mountView()
       await flushPromises()
       await openPreparedMessagesDialog(wrapper)
 
-      await new DOMWrapper(buttonIn(topDialog(), 'Edit templates')).trigger('click')
+      await new DOMWrapper(tabIn(topDialog(), 'Edit Templates')).trigger('click')
       await flushPromises()
 
-      expect(topDialog().textContent).toContain('Email templates')
+      expect(topDialog().textContent).toContain('Shortlisted template')
+      expect(topDialog().textContent).toContain('Rejected template')
+      expect(topDialog().querySelector('[aria-label="Shortlisted subject"]')).not.toBeNull()
       wrapper.unmount()
     })
 
@@ -257,9 +313,8 @@ describe('VacancyDetailView · messaging (US-19)', () => {
         }),
       )
 
-      const { router, wrapper } = mountView()
+      const { router, wrapper } = await mountViewWithQuery('1', { messages: '1' })
       await flushPromises()
-      await openPreparedMessagesDialog(wrapper)
 
       // The fix path for an email-less candidate jumps to her review workspace.
       const missingSection = topDialog().querySelector('[aria-label="Needs an email address"]')
