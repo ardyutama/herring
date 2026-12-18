@@ -1,36 +1,23 @@
 ---- MODULE VacancyLifecycle ----
 EXTENDS Naturals, FiniteSets
 
-(*
- * Faithful state-machine model of the Vacancy, IntakeRound, and Candidate
- * lifecycle in hr-sat.
- *
- * Every vacancy write executes inside a PostgreSQL row lock
- * (`SELECT * FROM vacancy WHERE id = {id} FOR UPDATE` via
- * `AppDbContext.FindVacancyForUpdateAsync` and `VacancyWrite.ExecuteLockedAsync`),
- * so each command handler runs as one indivisible step with respect to all
- * other writes on the same vacancy.
- *
- * Sync commit: 216de4571106ba43fc9f04ac70eeabd1d710e649
- *)
-
 CONSTANT MaxRounds
 
 ASSUME MaxRounds \in Nat /\ MaxRounds >= 2
 
 VARIABLES
-    vacancyStatus,             \* "open" | "closed"
-    screeningRule,             \* "pass" | "screen_out" (vacancy ScreeningRuleSet on candidate's fixed raw cells)
-    roundState,                \* [1..MaxRounds -> {"absent", "open", "closed"}]
-    candRound,                 \* 0 (not present / deleted) or r \in 1..MaxRounds
-    reviewStatus,              \* "new" | "flagged" | "shortlisted" | "rejected"
-    hireOutcome,               \* "none" | "hired" | "runaway" | "declined"
-    screenedOut,               \* BOOLEAN (materialized candidate.screened_out)
-    closedRoundReopened,       \* ghost flag: TRUE iff a closed round became non-closed
-    mutatedWhileVacancyClosed, \* ghost flag: TRUE iff state changed while vacancyStatus = "closed"
-    mutatedSettledRoundReview, \* ghost flag: TRUE iff a closed round's review/screening/presence mutated illegally
-    invalidPromotion,          \* ghost flag: TRUE iff promotion violated source/target/eligibility/verdict rules
-    deletedScreenedOut         \* ghost flag: TRUE iff a screened-out form candidate was deleted
+    vacancyStatus,
+    screeningRule,
+    roundState,
+    candRound,
+    reviewStatus,
+    hireOutcome,
+    screenedOut,
+    closedRoundReopened,
+    mutatedWhileVacancyClosed,
+    mutatedSettledRoundReview,
+    invalidPromotion,
+    deletedScreenedOut
 
 vars == <<
     vacancyStatus,
@@ -60,8 +47,6 @@ AbsentRounds == {r \in Rounds : roundState[r] = "absent"}
 NextRoundNumber ==
     CHOOSE r \in AbsentRounds : \A s \in AbsentRounds : r <= s
 
-\* Evaluated on every step so guard regressions on closed vacancies, settled
-\* rounds, or round reopening violate invariants without multiplying clean states.
 TrackSafetyFlags ==
     /\ closedRoundReopened' = (
         closedRoundReopened \/
@@ -84,8 +69,6 @@ TrackSafetyFlags ==
          candRound' /= candRound)
        )
 
-\* Initial state after Vacancy.Create + one Form candidate imported into Round 1
-\* (`Vacancy.cs:67`, `IntakeRound.cs:29`, `FormImportPipeline.cs:204`).
 Init ==
     /\ vacancyStatus = "open"
     /\ screeningRule = "pass"
@@ -100,8 +83,6 @@ Init ==
     /\ invalidPromotion = FALSE
     /\ deletedScreenedOut = FALSE
 
-\* Vacancy.Close (`Vacancy.cs:206`, `VacancyLifecycleRules.cs:8`).
-\* Leaves any open round open; reopening the vacancy resumes it.
 CloseVacancy ==
     /\ vacancyStatus = "open"
     /\ vacancyStatus' = "closed"
@@ -109,7 +90,6 @@ CloseVacancy ==
                    invalidPromotion, deletedScreenedOut>>
     /\ TrackSafetyFlags
 
-\* Vacancy.Reopen (`Vacancy.cs:219`, `VacancyLifecycleRules.cs:17`).
 ReopenVacancy ==
     /\ vacancyStatus = "closed"
     /\ vacancyStatus' = "open"
@@ -117,7 +97,6 @@ ReopenVacancy ==
                    invalidPromotion, deletedScreenedOut>>
     /\ TrackSafetyFlags
 
-\* Vacancy.CloseRound (`Vacancy.cs:54`, `VacancyRoundRules.cs:23`, `IntakeRound.cs:45`).
 CloseRound(r) ==
     /\ vacancyStatus = "open"
     /\ roundState[r] = "open"
@@ -126,7 +105,6 @@ CloseRound(r) ==
                    invalidPromotion, deletedScreenedOut>>
     /\ TrackSafetyFlags
 
-\* Vacancy.CreateRound (`Vacancy.cs:37`, `VacancyRoundRules.cs:8,56`).
 CreateRound ==
     /\ vacancyStatus = "open"
     /\ ActiveRound = 0
@@ -136,8 +114,6 @@ CreateRound ==
                    invalidPromotion, deletedScreenedOut>>
     /\ TrackSafetyFlags
 
-\* UpsertScreeningRulesCommandHandler + ActiveRoundScreeningRefresher.RefreshAsync
-\* (`Vacancy.cs:145`, `UpsertScreeningRulesCommandHandler.cs:20`, `ActiveRoundScreeningRefresher.cs:12`).
 UpsertScreeningRules(newRule) ==
     /\ vacancyStatus = "open"
     /\ newRule \in {"pass", "screen_out"}
@@ -151,9 +127,6 @@ UpsertScreeningRules(newRule) ==
                    invalidPromotion, deletedScreenedOut>>
     /\ TrackSafetyFlags
 
-\* Vacancy.ReviewCandidate -> Candidate.ApplyReview (`Vacancy.cs:367`, `Candidate.cs:215`,
-\* `CandidateReviewTransitions.cs:7`).
-\* Faithful to current code: `Candidate.cs:217` blocks only `Hired` and `Runaway`, not `Declined`.
 ReviewCandidate(newStatus) ==
     /\ vacancyStatus = "open"
     /\ candRound /= 0
@@ -166,9 +139,6 @@ ReviewCandidate(newStatus) ==
                    invalidPromotion, deletedScreenedOut>>
     /\ TrackSafetyFlags
 
-\* Vacancy.SetCandidateHireOutcome -> Candidate.SetHireOutcome
-\* (`Vacancy.cs:387,329`, `Candidate.cs:243`, `CandidateHireOutcomeTransitions.cs:7`).
-\* Allowed on both open and closed rounds while the vacancy is open (ADR-0010 amendment).
 SetHireOutcome(newOutcome) ==
     /\ vacancyStatus = "open"
     /\ candRound /= 0
@@ -184,9 +154,6 @@ SetHireOutcome(newOutcome) ==
                    invalidPromotion, deletedScreenedOut>>
     /\ TrackSafetyFlags
 
-\* PromoteCandidatesCommandHandler -> Vacancy.PromoteCandidates -> Candidate.PromoteTo
-\* (`PromoteCandidatesCommandHandler.cs:23`, `Vacancy.cs:399`, `VacancyPromotionRules.cs:9`,
-\* `CandidatePromotionRules.cs:7`, `Candidate.cs:272`).
 PromoteCandidate ==
     /\ vacancyStatus = "open"
     /\ candRound /= 0
@@ -209,8 +176,6 @@ PromoteCandidate ==
                    deletedScreenedOut>>
     /\ TrackSafetyFlags
 
-\* DeleteCandidateCommandHandler -> Vacancy.EnsureCanRemoveCandidate
-\* (`DeleteCandidateCommandHandler.cs:19`, `Vacancy.cs:295-318`).
 DeleteCandidate ==
     /\ vacancyStatus = "open"
     /\ candRound /= 0
@@ -224,8 +189,6 @@ DeleteCandidate ==
     /\ UNCHANGED <<vacancyStatus, screeningRule, roundState, invalidPromotion>>
     /\ TrackSafetyFlags
 
-\* ImportFormCommandHandler -> FormImportPipeline.AddNewCandidate
-\* (`ImportFormCommandHandler.cs:39`, `FormImportPipeline.cs:204`, `Vacancy.cs:260,281`).
 ImportFormCandidate ==
     /\ vacancyStatus = "open"
     /\ ActiveRound /= 0
@@ -251,18 +214,12 @@ Next ==
 
 Spec == Init /\ [][Next]_vars
 
-(* ---------- Read-model projections (mirroring C# queries verbatim) ---------- *)
-
-\* `VacancyProgress.cs:37,72`: counts `c.HireOutcome == Hired` without `!c.ScreenedOut`.
 VacancyProgressActiveHires ==
     IF candRound /= 0 /\ hireOutcome = "hired" THEN 1 ELSE 0
 
-\* `CandidateListReader.cs:38-41`: counts `!c.ScreenedOut && Shortlisted && Hired`.
 CandidateListVisibleHired ==
     IF candRound /= 0 /\ ~screenedOut /\ reviewStatus = "shortlisted" /\ hireOutcome = "hired"
     THEN 1 ELSE 0
-
-(* ---------- Domain invariants ---------- *)
 
 TypeOK ==
     /\ vacancyStatus \in {"open", "closed"}
@@ -291,12 +248,9 @@ PromotionEligibilityAndTarget ==
 ScreenedOutCandidateNeverDeleted ==
     ~deletedScreenedOut
 
-\* CONTEXT.md: "Hire Outcome: Set only on shortlisted candidates".
-\* CandidateListReader.cs and contactability() assume hireOutcome /= none => shortlisted.
 OutcomeRequiresShortlisted ==
     (candRound /= 0 /\ hireOutcome /= "none") => reviewStatus = "shortlisted"
 
-\* CONTEXT.md + ADR-0014: VacancyProgress.ActiveHires and CandidateListReader.Counts.Hired must agree.
 ActiveHiresConsistentWithVisibleList ==
     VacancyProgressActiveHires = CandidateListVisibleHired
 

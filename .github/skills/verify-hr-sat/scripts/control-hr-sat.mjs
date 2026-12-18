@@ -84,9 +84,7 @@ function killProcessGroup(pid) {
   for (const target of targets) {
     try {
       process.kill(target, 'SIGTERM')
-    } catch {
-      // already gone
-    }
+    } catch {}
   }
   const deadline = Date.now() + 3000
   while (Date.now() < deadline && isPidAlive(pid)) {
@@ -96,9 +94,7 @@ function killProcessGroup(pid) {
     for (const target of targets) {
       try {
         process.kill(target, 'SIGKILL')
-      } catch {
-        // already gone
-      }
+      } catch {}
     }
   }
 }
@@ -255,7 +251,6 @@ async function cmdLaunch(flags) {
   }
 
   try {
-    // 1. Start isolated PostgreSQL 18 container
     const pgStart = spawnSync(
       'docker',
       [
@@ -299,7 +294,6 @@ async function cmdLaunch(flags) {
       return ready.status === 0 && ready.stdout.trim() === '1'
     })
 
-    // 2. Ensure client dependencies exist (mirrors mise.toml)
     const clientDir = path.join(REPO_ROOT, 'src/hr-sat.Client')
     if (!fs.existsSync(path.join(clientDir, 'node_modules/.bin/vite'))) {
       const install = spawnSync('npm', ['install'], {
@@ -311,7 +305,6 @@ async function cmdLaunch(flags) {
       }
     }
 
-    // 3. Build API once before launching so startup wait is predictable
     const build = spawnSync(
       'dotnet',
       ['build', 'src/hr-sat.Web.Api/hr-sat.Web.Api.csproj', '--nologo', '-v', 'quiet'],
@@ -321,7 +314,6 @@ async function cmdLaunch(flags) {
       throw new Error(`dotnet build failed:\n${build.stdout}\n${build.stderr}`)
     }
 
-    // 4. Launch isolated Web API (runs MigrateAsync + SeedAsync in Development)
     const connStr = `Host=127.0.0.1;Port=${pgPort};Database=hr_sat;Username=postgres;Password=${pgPassword}`
     state.apiPid = spawnDetached(
       'dotnet',
@@ -357,7 +349,6 @@ async function cmdLaunch(flags) {
       return SEEDED_VACANCIES.every((title) => titles.has(title))
     })
 
-    // 5. Launch isolated Vite client proxying /api -> apiUrl
     const viteConfigPath = path.join(runDir, 'vite.verify.config.mjs')
     const baseViteConfigUrl = pathToFileURL(path.join(clientDir, 'vite.config.ts')).href
     fs.writeFileSync(
@@ -398,7 +389,6 @@ async function cmdLaunch(flags) {
       return pageRes.ok && apiRes.ok
     })
 
-    // 6. Launch isolated headless Chrome with CDP
     state.chromePid = spawnDetached(
       chromeBin,
       [
@@ -556,9 +546,7 @@ async function cmdApi(flags) {
   let parsed = text
   try {
     parsed = JSON.parse(text)
-  } catch {
-    // keep raw text
-  }
+  } catch {}
   console.log(JSON.stringify({ ok: res.ok, status: res.status, url, body: parsed }, null, 2))
   if (!res.ok) process.exit(1)
 }
@@ -706,10 +694,8 @@ const FINDER_HELPER = `
       if (!wanted) return true;
       return exact ? actualName === wanted : actualName.toLowerCase().includes(wanted.toLowerCase());
     });
-    // Prefer elements inside an open dialog when present
     const inDialog = matches.filter((el) => el.closest('[role="dialog"]'));
     const pool = inDialog.length > 0 ? inDialog : matches;
-    // Prefer exact match when multiple partial matches exist
     const exactMatch = pool.find((el) => accessibleName(el).toLowerCase() === wanted.toLowerCase());
     return exactMatch || pool[0] || null;
   }
