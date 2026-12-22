@@ -201,11 +201,11 @@ public sealed class Candidate : Entity
 
     internal Result ApplyReview(CandidateReviewStatus status, string? notes)
     {
-        if (HireOutcome is CandidateHireOutcome.Hired or CandidateHireOutcome.Runaway)
+        if (HireOutcome != CandidateHireOutcome.None)
         {
             return CandidateErrors.Invalid(new Dictionary<string, string[]>
             {
-                ["reviewStatus"] = ["Review status cannot change while the hire outcome is hired or runaway."]
+                ["reviewStatus"] = ["Review status cannot change while a hire outcome is recorded."]
             });
         }
 
@@ -233,6 +233,14 @@ public sealed class Candidate : Entity
             return CandidateErrors.Invalid(new Dictionary<string, string[]>
             {
                 ["reviewStatus"] = ["A hire outcome can only be set for a shortlisted candidate."]
+            });
+        }
+
+        if (outcome != CandidateHireOutcome.None && ScreenedOut)
+        {
+            return CandidateErrors.Invalid(new Dictionary<string, string[]>
+            {
+                ["hireOutcome"] = ["A hire outcome cannot be set for a screened-out candidate."]
             });
         }
 
@@ -307,9 +315,13 @@ public sealed class Candidate : Entity
         return true;
     }
 
+    internal bool IsScreeningEligible =>
+        IntakeSource == CandidateIntakeSource.Form &&
+        HireOutcome == CandidateHireOutcome.None;
+
     internal bool RefreshScreening(FormLayout? layout, ScreeningRuleSet? ruleSet)
     {
-        if (IntakeSource != CandidateIntakeSource.Form ||
+        if (!IsScreeningEligible ||
             layout is null ||
             ruleSet is null ||
             ruleSet.Rules.Count == 0)
@@ -330,7 +342,7 @@ public sealed class Candidate : Entity
     {
         ArgumentNullException.ThrowIfNull(firedRules);
 
-        var nextScreenedOut = IntakeSource == CandidateIntakeSource.Form && firedRules.Count > 0;
+        var nextScreenedOut = IsScreeningEligible && firedRules.Count > 0;
         var nextVerdict = nextScreenedOut ? firedRules : null;
         if (ScreenedOut == nextScreenedOut && VerdictsEqual(ScreeningVerdict, nextVerdict))
         {

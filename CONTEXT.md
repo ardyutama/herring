@@ -113,11 +113,11 @@ A Picked Column bound to no role, rendered display-only on the review page in co
 _Avoid_: Display field, extra column
 
 **Screening Rule**:
-A vacancy-owned condition over one form column (`equals`, `not-equals`, `is-empty`, `not-empty`, `contains` — text only, no type parsing), AND-combined with the vacancy's other rules, evaluated against stored raw Form Responses. Rules never screen Source Email candidates (they have no form columns). Editable while the vacancy is open; editing rules recomputes active-round candidates so reclassification stays reversible while settled rounds stay untouched.
+A vacancy-owned condition over one form column (`equals`, `not-equals`, `is-empty`, `not-empty`, `contains`, text only with no type parsing), AND-combined with the vacancy's other rules. Rules evaluate stored raw Form Responses for form candidates without a recorded Hire Outcome. Source Email candidates and candidates with a recorded Hire Outcome are exempt from screening. Rules are editable while the vacancy is open. Editing rules recomputes active-round candidates without a recorded Hire Outcome, so reclassification stays reversible while settled rounds stay untouched.
 _Avoid_: Knockout filter, auto-reject, validation rule
 
 **Screened Out**:
-The computed import disposition of a Form Response candidate failing at least one Screening Rule. Screened-out candidates are imported and stored, excluded from the default candidate list (with a count badge and a toggle to reveal them), never deletable, and reclassifiable only by changing rules. Screening status settles at round closure like all review data.
+The computed import disposition of a Form Response candidate without a recorded Hire Outcome who fails at least one Screening Rule. Screened-out candidates are imported and stored, excluded from the default candidate list behind a count badge and reveal toggle, never deletable, and reclassifiable only by changing rules. Screened-out candidates cannot receive a Hire Outcome until rule edits resurface them. Screening status settles at round closure like all review data.
 _Avoid_: Filtered, deleted, auto-rejected
 
 **Screening Verdict**:
@@ -213,7 +213,7 @@ The display state of a vacancy whose active hires have reached its needed hires;
 _Avoid_: Auto-closed vacancy, completed vacancy
 
 **Hire Outcome**:
-The bookkeeping record of how a shortlisted candidate's hiring stands: none, hired, runaway, or declined. Set only on shortlisted candidates, editable until the vacancy closes, and never altered by review-status decisions; a runaway re-opens one needed-hire slot.
+The bookkeeping record of how a shortlisted candidate's hiring stands: none, hired, runaway, or declined. A Hire Outcome is set only on unscreened shortlisted candidates, locks Review Status while recorded, stays editable until the vacancy closes, and exempts the candidate from Screening Rules. A runaway reopens one needed-hire slot.
 _Avoid_: Hiring status, review decision
 
 **Hired Candidate**:

@@ -1,5 +1,10 @@
+using hr_sat.Application.Abstractions.Data;
+using hr_sat.Application.Features.Candidates.Shared;
+using hr_sat.Application.Features.Candidates.UpdateOutcome;
+using hr_sat.Application.Features.Candidates.UpdateReview;
 using hr_sat.Application.Features.ScreeningRules;
 using hr_sat.Application.Features.ScreeningRules.Upsert;
+using hr_sat.Application.Features.Vacancies;
 using hr_sat.Domain;
 using hr_sat.Domain.Candidates;
 using hr_sat.Domain.Candidates.FormResponses;
@@ -168,6 +173,80 @@ public sealed class UpsertScreeningRulesHandlerTests
         persistedActiveYes.ScreenedOut.ShouldBeTrue();
         persistedActiveYes.FiredRules.ShouldHaveSingleItem().Display.ShouldBe("Availability · equals \"yes\"");
         persistedEmail.ScreenedOut.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_Should_ExemptCandidatesWithHireOutcomeAndKeepActiveHiresConsistent_WhenRulesTighten()
+    {
+        await using var dbContext = new TestDbContext();
+        var vacancy = Vacancy.Create(
+            "Data Analyst",
+            new DateOnly(2026, 8, 20),
+            ["SQL"],
+            neededHires: 1).Value;
+        dbContext.Vacancies.Add(vacancy);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var layout = FormLayout.Create(
+            vacancy.Id,
+            ["Timestamp", "Name", "Email", "Availability"],
+            new FormLayoutDefinition([
+                new FormLayoutColumn(1, FormLayoutRole.Name, null),
+                new FormLayoutColumn(2, FormLayoutRole.ContactEmail, null),
+                new FormLayoutColumn(3, null, "Availability")
+            ])).Value;
+        dbContext.FormLayouts.Add(layout);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var round = vacancy.Rounds.Single();
+        var importedAt = new DateTimeOffset(2026, 9, 19, 10, 0, 0, TimeSpan.Zero);
+        var hiredFormCandidate = AddFormCandidate(
+            round.Id,
+            ["2026-09-19T10:00:00Z", "Hired Person", "hired@example.com", "No"],
+            importedAt);
+        var newFormCandidate = AddFormCandidate(
+            round.Id,
+            ["2026-09-19T11:00:00Z", "Unreviewed Person", "new@example.com", "No"],
+            importedAt);
+        dbContext.Candidates.AddRange(hiredFormCandidate, newFormCandidate);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var reviewHandler = new UpdateCandidateReviewCommandHandler(dbContext);
+        var outcomeHandler = new UpdateCandidateOutcomeCommandHandler(dbContext);
+        (await reviewHandler.Handle(
+            new UpdateCandidateReviewCommand(vacancy.Id, round.Id, hiredFormCandidate.Id, "shortlisted", null),
+            CancellationToken.None)).IsSuccess.ShouldBeTrue();
+        (await outcomeHandler.Handle(
+            new UpdateCandidateOutcomeCommand(vacancy.Id, round.Id, hiredFormCandidate.Id, "hired", null),
+            CancellationToken.None)).IsSuccess.ShouldBeTrue();
+
+        var upsertHandler = new UpsertScreeningRulesCommandHandler(dbContext);
+        (await upsertHandler.Handle(
+            new UpsertScreeningRulesCommand(
+                vacancy.Id,
+                [new ScreeningRule(3, ScreeningOperator.Equals, "no")]),
+            CancellationToken.None)).IsSuccess.ShouldBeTrue();
+
+        var persistedHired = await dbContext.Candidates.AsNoTracking()
+            .SingleAsync(candidate => candidate.Id == hiredFormCandidate.Id);
+        var persistedNew = await dbContext.Candidates.AsNoTracking()
+            .SingleAsync(candidate => candidate.Id == newFormCandidate.Id);
+        persistedHired.ScreenedOut.ShouldBeFalse();
+        persistedHired.FiredRules.ShouldBeEmpty();
+        persistedNew.ScreenedOut.ShouldBeTrue();
+
+        var details = await VacancyProgress.GetDetailsAsync(vacancy, dbContext, CancellationToken.None);
+        var summary = (await VacancyProgress.GetSummariesAsync(dbContext, CancellationToken.None)).Single();
+        var list = await new CandidateListReader(dbContext).ReadAsync(
+            new CandidateListReadRequest(round.Id, null, null, null, null, false, 1, 100),
+            CancellationToken.None);
+
+        details.Progress.TotalCandidates.ShouldBe(1);
+        details.Hiring!.ActiveHires.ShouldBe(1);
+        summary.Hiring!.ActiveHires.ShouldBe(1);
+        list.Counts.Hired.ShouldBe(1);
+        list.Counts.ScreenedOut.ShouldBe(1);
+        list.Total.ShouldBe(1);
     }
 
     private static Candidate AddFormCandidate(

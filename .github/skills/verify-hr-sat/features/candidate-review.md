@@ -39,9 +39,9 @@ Preconditions:
 - **Verify persistence.** Navigate back to `Field Technician — Surabaya` (click the vacancy back link) and filter by `Shortlisted`:
   - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role button --name "Shortlisted"`
   `Budi Santoso — Strong Match` appears under `Shortlisted` with the saved note visible in the `Notes` column.
-- **Record hire outcome.** Reopen `Budi Santoso — Strong Match`, click `Set hire outcome`, and click `Mark Hired`:
+- **Record hire outcome.** Reopen `Budi Santoso — Strong Match`, click `Hire outcome: Bench`, and click `Mark Hired`:
   - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role row --name "Open Budi Santoso — Strong Match for review"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role button --name "Set hire outcome"`
+  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role button --name "Hire outcome: Bench"`
   - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role menuitem --name "Mark Hired"`
   The trigger updates to `Hire outcome: Hired`.
 - **Proof.** Capture ARIA snapshot and screenshot of the updated review workspace and query the vacancy API to confirm `activeHires` incremented:
@@ -53,5 +53,6 @@ Preconditions:
 
 - Pressing `s`, `f`, or `r` while `Candidate notes` or an edit input has focus types letters instead of committing a decision (Editing Mode). Press `Escape` first before testing Triage Mode shortcuts.
 - Decision buttons (`Shortlist`, `Flag`, `Reject`) auto-advance to the next candidate in the current filter queue; navigate back or click `Prev` to inspect the candidate you just decided.
-- On a closed round (such as Round 1 of `Warehouse Supervisor — Bekasi`), `This round is closed` renders, review decision buttons disappear, and Notes are read-only, while `Set hire outcome` remains active for shortlisted candidates until the vacancy closes.
+- Review decision buttons (`Shortlist`, `Flag`, `Reject`) lock while any hire outcome (`hired`, `runaway`, or `declined`) is recorded; choose `Clear outcome` to unlock them. Screened-out candidates cannot receive a hire outcome until rule edits resurface them.
+- On a closed round (such as Round 1 of `Warehouse Supervisor — Bekasi`), `This round is closed` renders, review decision buttons disappear, and Notes are read-only, while `Hire outcome: Bench` remains active for shortlisted candidates until the vacancy closes.
 - On a closed vacancy (`Product Designer`), both review actions and hire outcomes are hidden/locked.

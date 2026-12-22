@@ -106,7 +106,10 @@ export function useReview(
     () => isRoundClosed.value || vacancy.value?.status === 'closed',
   )
   const canSetHireOutcome = computed(
-    () => vacancy.value?.status === 'open' && candidate.value?.reviewStatus === 'shortlisted',
+    () =>
+      vacancy.value?.status === 'open' &&
+      candidate.value?.reviewStatus === 'shortlisted' &&
+      !(candidate.value.screening?.screenedOut ?? false),
   )
 
   const viewState = computed<ReviewViewState>(() => {
@@ -472,7 +475,7 @@ export function useReview(
    */
   async function decide(status: CandidateReviewStatus): Promise<ReviewDecisionResult> {
     const current = candidate.value
-    if (!current || isSwitchingCandidate.value || deciding.value) {
+    if (!current || isSwitchingCandidate.value || deciding.value || current.hireOutcome !== 'none') {
       return { applied: false, nextCandidateId: null }
     }
     const nextCandidateAfterDecision = nextCandidateId.value

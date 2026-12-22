@@ -840,7 +840,7 @@ async function cmdBrowser(subcommand, flags) {
         const role = flags.role || ''
         const name = flags.name || ''
         const exact = Boolean(flags.exact)
-        const clicked = await waitFor(
+        const target = await waitFor(
           `clickable element role="${role}" name="${name}"`,
           timeoutMs,
           async () => {
@@ -851,13 +851,40 @@ async function cmdBrowser(subcommand, flags) {
                 if (!el) return null;
                 if (el.disabled || el.getAttribute('aria-disabled') === 'true') return null;
                 el.scrollIntoView({ block: 'center', inline: 'center' });
-                el.click();
-                return { tag: el.tagName.toLowerCase(), role: implicitRole(el), name: accessibleName(el) };
+                const rect = el.getBoundingClientRect();
+                return {
+                  tag: el.tagName.toLowerCase(),
+                  role: implicitRole(el),
+                  name: accessibleName(el),
+                  x: rect.left + rect.width / 2,
+                  y: rect.top + rect.height / 2,
+                };
               })()
             `)
           },
         )
+        await cdp.send('Input.dispatchMouseEvent', {
+          type: 'mouseMoved',
+          x: target.x,
+          y: target.y,
+          button: 'none',
+        })
+        await cdp.send('Input.dispatchMouseEvent', {
+          type: 'mousePressed',
+          x: target.x,
+          y: target.y,
+          button: 'left',
+          clickCount: 1,
+        })
+        await cdp.send('Input.dispatchMouseEvent', {
+          type: 'mouseReleased',
+          x: target.x,
+          y: target.y,
+          button: 'left',
+          clickCount: 1,
+        })
         await sleep(200)
+        const clicked = { tag: target.tag, role: target.role, name: target.name }
         console.log(JSON.stringify({ ok: true, clicked }, null, 2))
         break
       }

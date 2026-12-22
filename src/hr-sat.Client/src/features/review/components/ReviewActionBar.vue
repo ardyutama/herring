@@ -36,6 +36,7 @@ const props = withDefaults(
     reviewStatus: CandidateReviewStatus
     hireOutcome: CandidateHireOutcome
     canSetOutcome: boolean
+    screenedOut?: boolean
     isRoundClosed: boolean
     vacancyClosed: boolean
     canPrev: boolean
@@ -46,7 +47,14 @@ const props = withDefaults(
     outcomeError?: string | null
     editingMode?: boolean
   }>(),
-  { busy: false, error: null, outcomeBusy: false, outcomeError: null, editingMode: false },
+  {
+    screenedOut: false,
+    busy: false,
+    error: null,
+    outcomeBusy: false,
+    outcomeError: null,
+    editingMode: false,
+  },
 )
 
 const emit = defineEmits<{
@@ -70,6 +78,7 @@ function outcomeDisabled(outcome: Exclude<CandidateHireOutcome, 'none'>): boolea
   return props.hireOutcome === 'hired'
 }
 
+const reviewDecisionLocked = computed(() => props.hireOutcome !== 'none')
 const currentOutcome = computed(() => outcomes.find((outcome) => outcome.outcome === props.hireOutcome) ?? null)
 const outcomeDisplayName = computed(() => currentOutcome.value?.label.replace('Mark ', '') ?? 'Bench')
 const outcomeTriggerAriaLabel = computed(() => `Hire outcome: ${outcomeDisplayName.value}`)
@@ -141,7 +150,8 @@ const outcomeItems = computed<DropdownMenuItem[][]>(() => [
             type="button"
             class="herring-dec flex-1 px-2 md:flex-initial md:px-4"
             :class="`herring-dec-${decision.tone}`"
-            :disabled="busy"
+            :disabled="busy || reviewDecisionLocked"
+            :title="reviewDecisionLocked ? 'Clear the hire outcome before changing review status.' : undefined"
             :aria-pressed="reviewStatus === decision.status"
             :aria-keyshortcuts="decision.shortcut"
             @click="emit('decide', decision.status)"
@@ -176,7 +186,11 @@ const outcomeItems = computed<DropdownMenuItem[][]>(() => [
               :loading="outcomeBusy"
               :disabled="!canSetOutcome || busy"
               :aria-label="outcomeTriggerAriaLabel"
-              title="Hire outcome options"
+              :title="
+                screenedOut
+                  ? 'Adjust screening rules to resurface this candidate before recording a hire outcome.'
+                  : 'Hire outcome options'
+              "
             >
               <span>Hire outcome: {{ outcomeDisplayName }}</span>
             </UButton>

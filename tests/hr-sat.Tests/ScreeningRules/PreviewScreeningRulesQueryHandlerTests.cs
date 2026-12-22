@@ -106,6 +106,33 @@ public sealed class PreviewScreeningRulesQueryHandlerTests
             .ShouldBe(new ScreeningRulePreviewResponse(0, 1));
     }
 
+    [Fact]
+    public async Task Handle_Should_ExcludeCandidatesWithRecordedHireOutcomeFromScreenedOutCounts()
+    {
+        await using var dbContext = new TestDbContext();
+        var vacancy = await SeedVacancyWithLayoutAsync(dbContext);
+        var round = vacancy.Rounds.Single();
+        var unreviewedNo = AddFormCandidate(vacancy, round, "No", 1);
+        var hiredNo = AddFormCandidate(vacancy, round, "No", 2);
+        hiredNo.ApplyReview(CandidateReviewStatus.Shortlisted, null).IsSuccess.ShouldBeTrue();
+        hiredNo.SetHireOutcome(CandidateHireOutcome.Hired).IsSuccess.ShouldBeTrue();
+        dbContext.Candidates.AddRange(unreviewedNo, hiredNo);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+        var handler = new PreviewScreeningRulesQueryHandler(dbContext);
+
+        var result = await handler.Handle(
+            new PreviewScreeningRulesQuery(
+                vacancy.Id,
+                [new ScreeningRule(3, ScreeningOperator.Equals, "no")]),
+            CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Total.ShouldBe(2);
+        result.Value.ScreenedOut.ShouldBe(1);
+        result.Value.PerRule.ShouldHaveSingleItem()
+            .ShouldBe(new ScreeningRulePreviewResponse(0, 1));
+    }
+
     private static async Task<Vacancy> SeedVacancyWithLayoutAsync(TestDbContext dbContext)
     {
         var vacancy = CandidateTestData.CreateVacancy();
