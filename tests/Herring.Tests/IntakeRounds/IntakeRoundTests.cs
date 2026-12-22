@@ -219,7 +219,7 @@ public sealed class IntakeRoundTests(ApiFactory factory) : IClassFixture<ApiFact
 
     private static byte[] CreateEml(string senderEmail, string subject)
     {
-        const string boundary = "hr-sat-round-boundary";
+        const string boundary = "herring-round-boundary";
         var pdf = Encoding.ASCII.GetBytes("%PDF-1.7\nCandidate\n%%EOF");
         var builder = new StringBuilder();
         builder.Append($"From: Applicant <{senderEmail}>\r\n");

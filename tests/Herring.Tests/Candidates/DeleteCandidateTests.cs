@@ -125,7 +125,7 @@ public sealed class DeleteCandidateTests(ApiFactory factory) : IClassFixture<Api
         string subject,
         (string Filename, byte[] Content) attachment)
     {
-        const string boundary = "hr-sat-boundary";
+        const string boundary = "herring-boundary";
         var builder = new StringBuilder();
         builder.Append($"From: {senderName} <{senderEmail}>\r\n");
         builder.Append("To: hr@example.com\r\n");

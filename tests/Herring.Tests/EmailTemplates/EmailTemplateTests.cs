@@ -334,7 +334,7 @@ public sealed class EmailTemplateTests(ApiFactory factory) : IClassFixture<ApiFa
 
     private static byte[] CreateEml(string? senderName, string senderEmail)
     {
-        const string boundary = "hr-sat-email-template-boundary";
+        const string boundary = "herring-email-template-boundary";
         var pdf = Encoding.ASCII.GetBytes("%PDF-1.7\nCandidate\n%%EOF");
         var sender = senderName is null
             ? $"<{senderEmail}>"

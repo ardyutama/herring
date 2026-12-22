@@ -32,14 +32,14 @@ Content-Type: application/json
 
 # @name importCandidate
 POST {{host}}/api/vacancies/{{createVacancy.response.body.$.id}}/rounds/{{createRound.response.body.$.id}}/candidates/import
-Content-Type: multipart/form-data; boundary=hrsat-boundary
+Content-Type: multipart/form-data; boundary=herring-boundary
 
---hrsat-boundary
+--herring-boundary
 Content-Disposition: form-data; name="files"; filename="bambang-riyanto-no-attachment.eml"
 Content-Type: message/rfc822
 
-< src/hr-sat.Infrastructure/Infrastructure/Seed/Fixtures/bambang-riyanto-no-attachment.eml
---hrsat-boundary--
+< src/Herring.Infrastructure/Infrastructure/Seed/Fixtures/bambang-riyanto-no-attachment.eml
+--herring-boundary--
 
 ###
 

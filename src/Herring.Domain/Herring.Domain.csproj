@@ -5,12 +5,12 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Herring.Domain</RootNamespace>
-    <AssemblyName>hr-sat.Domain</AssemblyName>
+    <AssemblyName>Herring.Domain</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="hr-sat.Application" />
-    <InternalsVisibleTo Include="hr-sat.Tests" />
+    <InternalsVisibleTo Include="Herring.Application" />
+    <InternalsVisibleTo Include="Herring.Tests" />
   </ItemGroup>
 
 </Project>

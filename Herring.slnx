@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Herring.Domain/Herring.Domain.csproj" />
+    <Project Path="src/Herring.Application/Herring.Application.csproj" />
+    <Project Path="src/Herring.Infrastructure/Herring.Infrastructure.csproj" />
+    <Project Path="src/Herring.Web.Api/Herring.Web.Api.csproj" />
+    <Project Path="src/hr-sat.Client/hr-sat.Client.esproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Herring.Tests/Herring.Tests.csproj" />
+  </Folder>
+</Solution>

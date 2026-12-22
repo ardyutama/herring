@@ -92,7 +92,7 @@ public sealed class ImportCandidatesHandlerTests
 
     private static byte[] CreateEml()
     {
-        const string boundary = "hr-sat-boundary";
+        const string boundary = "herring-boundary";
         var pdf = Encoding.ASCII.GetBytes("%PDF-1.7\nCandidate\n%%EOF");
         var builder = new StringBuilder();
         builder.Append("From: Candidate Applicant <candidate@example.com>\r\n");

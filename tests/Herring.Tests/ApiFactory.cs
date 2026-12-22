@@ -12,7 +12,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         .Build();
     private readonly string _storageRoot = Path.Combine(
         Path.GetTempPath(),
-        "hr-sat-tests",
+        "herring-tests",
         Guid.NewGuid().ToString("N"));
 
     public async Task InitializeAsync()

@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Herring.Web.Api</RootNamespace>
-    <AssemblyName>hr-sat.Web.Api</AssemblyName>
+    <AssemblyName>Herring.Web.Api</AssemblyName>
     <UserSecretsId>53472d39-b76e-4cb3-8c69-6d028c932e7a</UserSecretsId>
   </PropertyGroup>
 
@@ -21,8 +21,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\hr-sat.Application\hr-sat.Application.csproj" />
-    <ProjectReference Include="..\hr-sat.Infrastructure\hr-sat.Infrastructure.csproj" />
+    <ProjectReference Include="..\Herring.Application\Herring.Application.csproj" />
+    <ProjectReference Include="..\Herring.Infrastructure\Herring.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

@@ -746,7 +746,7 @@ public sealed class ScreeningRuleIntegrationTests(ApiFactory factory) : IClassFi
         string senderEmail,
         string sentAt = "Sat, 29 Aug 2026 10:00:00 +0000")
     {
-        const string boundary = "hr-sat-screening-boundary";
+        const string boundary = "herring-screening-boundary";
         var pdf = Encoding.ASCII.GetBytes("%PDF-1.7\nCandidate\n%%EOF");
         var builder = new StringBuilder();
         builder.Append($"From: Applicant <{senderEmail}>\r\n");

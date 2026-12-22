@@ -385,7 +385,7 @@ public sealed class PromoteCandidatesTests(ApiFactory factory) : IClassFixture<A
         string body,
         params (string Filename, byte[] Content)[] attachments)
     {
-        const string boundary = "hr-sat-boundary";
+        const string boundary = "herring-boundary";
         var builder = new StringBuilder();
         builder.Append($"From: {senderName} <{senderEmail}>\r\n");
         builder.Append("To: hr@example.com\r\n");

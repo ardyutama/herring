@@ -96,7 +96,7 @@ public sealed partial class SliceArchitectureTests
         var repoRoot = FindRepoRoot();
         var violations = new List<string>();
 
-        foreach (var project in new[] { "src/hr-sat.Application", "src/hr-sat.Web.Api" })
+        foreach (var project in new[] { "src/Herring.Application", "src/Herring.Web.Api" })
         {
             var projectDir = Path.Combine(repoRoot, project);
             foreach (var file in SourceFilesUnder(projectDir))
@@ -173,7 +173,7 @@ public sealed partial class SliceArchitectureTests
     public void Every_endpoint_declares_WithTags_and_WithName()
     {
         var repoRoot = FindRepoRoot();
-        var endpointsDir = Path.Combine(repoRoot, "src/hr-sat.Web.Api/Endpoints");
+        var endpointsDir = Path.Combine(repoRoot, "src/Herring.Web.Api/Endpoints");
         var violations = new List<string>();
 
         foreach (var file in SourceFilesUnder(endpointsDir))
@@ -223,7 +223,7 @@ public sealed partial class SliceArchitectureTests
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null)
         {
-            if (File.Exists(Path.Combine(dir.FullName, "hr-sat.slnx")))
+            if (File.Exists(Path.Combine(dir.FullName, "Herring.slnx")))
             {
                 return dir.FullName;
             }
@@ -231,7 +231,7 @@ public sealed partial class SliceArchitectureTests
             dir = dir.Parent;
         }
 
-        throw new InvalidOperationException("Could not locate repository root containing hr-sat.slnx.");
+        throw new InvalidOperationException("Could not locate repository root containing Herring.slnx.");
     }
 
     private static IEnumerable<string> SourceFilesUnder(string root) =>

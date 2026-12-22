@@ -625,7 +625,7 @@ public sealed class ImportFormTests(ApiFactory factory) : IClassFixture<ApiFacto
 
     private static byte[] CreateEml(string senderEmail)
     {
-        const string boundary = "hr-sat-form-import-boundary";
+        const string boundary = "herring-form-import-boundary";
         var pdf = Encoding.ASCII.GetBytes("%PDF-1.7\nCandidate\n%%EOF");
         var builder = new StringBuilder();
         builder.Append($"From: Applicant <{senderEmail}>\r\n");

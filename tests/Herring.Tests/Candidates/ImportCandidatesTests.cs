@@ -305,7 +305,7 @@ public sealed class ImportCandidatesTests(ApiFactory factory) : IClassFixture<Ap
         string date,
         params (string Filename, byte[] Content)[] attachments)
     {
-        const string boundary = "hr-sat-boundary";
+        const string boundary = "herring-boundary";
         var builder = new StringBuilder();
         builder.Append($"From: {senderName} <{senderEmail}>\r\n");
         builder.Append("To: hr@example.com\r\n");

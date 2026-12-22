@@ -29,6 +29,6 @@ public sealed class OpenApiMetadataTests(ApiFactory factory) : IClassFixture<Api
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var html = await response.Content.ReadAsStringAsync();
         Assert.Contains("<title>Herring API</title>", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("hr-sat.Web.Api", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Herring.Web.Api", html, StringComparison.Ordinal);
     }
 }

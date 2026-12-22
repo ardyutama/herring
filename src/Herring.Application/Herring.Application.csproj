@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Herring.Application</RootNamespace>
-    <AssemblyName>hr-sat.Application</AssemblyName>
+    <AssemblyName>Herring.Application</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,9 +18,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\hr-sat.Domain\hr-sat.Domain.csproj" />
-    <InternalsVisibleTo Include="hr-sat.Web.Api" />
-    <InternalsVisibleTo Include="hr-sat.Tests" />
+    <ProjectReference Include="..\Herring.Domain\Herring.Domain.csproj" />
+    <InternalsVisibleTo Include="Herring.Web.Api" />
+    <InternalsVisibleTo Include="Herring.Tests" />
   </ItemGroup>
 
 </Project>

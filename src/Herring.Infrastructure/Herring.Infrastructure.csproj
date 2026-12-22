@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Herring.Infrastructure</RootNamespace>
-    <AssemblyName>hr-sat.Infrastructure</AssemblyName>
+    <AssemblyName>Herring.Infrastructure</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,8 +18,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\hr-sat.Domain\hr-sat.Domain.csproj" />
-    <ProjectReference Include="..\hr-sat.Application\hr-sat.Application.csproj" />
+    <ProjectReference Include="..\Herring.Domain\Herring.Domain.csproj" />
+    <ProjectReference Include="..\Herring.Application\Herring.Application.csproj" />
   </ItemGroup>
 
   <ItemGroup>
