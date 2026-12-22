@@ -1,5 +1,7 @@
 # Windows desktop + on-prem deployment findings (2026-09-15)
 
+> **Addendum (2026-12-22):** The product rebranded from `hr-sat` to **Herring**, and the solution upgraded from .NET 10 to .NET 11 (pinned in `global.json`). Desktop packaging recommendations below use `Herring` for installer and product identity and `%LocalAppData%\Herring\` for per-user data paths. Internal repository paths (`src/hr-sat.*`) and the 2026-09-15 codebase snapshot remain historical.
+
 Research question: how to install hr-sat (ASP.NET Core 10 Kestrel Web API + Vue 3 SPA + EF Core/Npgsql/PostgreSQL + on-disk file storage) on Windows as a desktop-native app with an easy, ideally zero-config, setup — for (a) fully-local single-machine use by an HR person and (b) on-prem deployment.
 
 **TL;DR — recommended default path:** Publish the Web.Api as a self-contained single-file exe (`dotnet publish -r win-x64`) that serves the built Vue SPA as static files, launched as a per-user console/tray app bound to a dynamic localhost port. **No .NET runtime prerequisite**; fully verified against Microsoft Learn.
@@ -74,7 +76,7 @@ ASP.NET Core can be hosted as a Windows Service without IIS via `Microsoft.Exten
 - **Per-user tray/console app**: right for fully-local desktop use — no admin, per-user data in `%LocalAppData%`, dies at logoff (fine for a personal tool).
 - **Windows Service**: right for the on-prem single-server variant — always-on, survives reboots, needs admin to install. Not for the desktop product.
 
-### Recommendation for hr-sat (shell)
+### Recommendation for Herring (shell)
 
 **Phase 1: self-contained single-file Kestrel exe + system browser + tray icon (optional, small `SystemTray`-style wrapper), dynamic localhost port.** No new dependency, no WebView2 assumption, works on any Win10/11 box. Add `MapStaticAssets` + fallback for the SPA (required regardless). Consider a WebView2 thin shell later only if "must feel like an app window" becomes a hard requirement — and prefer raw WebView2 or Tauri over Photino given Photino's announced maintenance-model transition ([repo README](https://github.com/tryphotino/photino.NET)).
 
@@ -112,9 +114,9 @@ From [Microsoft Learn — SQL Server Express LocalDB](https://learn.microsoft.co
 | External Postgres server | ❌ (user must install/config) | ✅ the real answer for on-prem | none in app | startup migrate OK single-server; EF9+ lock protects concurrency | ops burden on customer IT |
 | LocalDB | ⚠️ extra MSI install | ❌ per-user only | separate installer | same as SQL Server | fine, but pointless vs SQLite here, *(inference)* |
 
-### Recommendation for hr-sat (database)
+### Recommendation for Herring (database)
 
-**Dual provider: SQLite as the default for the desktop edition (DB file in `%LocalAppData%\hr-sat\`), Npgsql/PostgreSQL for dev, CI seam tests, and the on-prem server edition.** Select provider from config (`"Database:Provider": "sqlite|npgsql"`) in `Program.cs`. Gate or reimplement the single `FOR UPDATE` usage per provider. Keep Testcontainers-Postgres tests as the authoritative seam suite; add a lightweight SQLite integration pass for desktop-critical flows. Defer embedded-Postgres bundling — spike only if dual-provider proves painful.
+**Dual provider: SQLite as the default for the desktop edition (DB file in `%LocalAppData%\Herring\`), Npgsql/PostgreSQL for dev, CI seam tests, and the on-prem server edition.** Select provider from config (`"Database:Provider": "sqlite|npgsql"`) in `Program.cs`. Gate or reimplement the single `FOR UPDATE` usage per provider. Keep Testcontainers-Postgres tests as the authoritative seam suite; add a lightweight SQLite integration pass for desktop-critical flows. Defer embedded-Postgres bundling — spike only if dual-provider proves painful.
 
 ---
 
@@ -136,13 +138,13 @@ From [Microsoft Learn — SQL Server Express LocalDB](https://learn.microsoft.co
 
 **ClickOnce status on .NET 5+:** supported (publish from VS Publish tool; `dotnet-mage.exe` replaces Mage.exe for manifests) but it's a legacy-feeling stack — per-user cache layout, trust prompts, and no modern delta story. Velopack's docs even ship a "From ClickOnce" migration guide ([docs.velopack.io](https://docs.velopack.io/)). Not recommended for a new app, *(inference)*.
 
-**Data placement:** per-user data (SQLite DB, `private-files/`, logs) belongs in `%LocalAppData%\hr-sat\` (Velopack already installs the app there; MSIX redirects writes into the package's per-user app-data area — either way, code should use `Environment.GetFolderPath(SpecialFolder.LocalApplicationData)`, *(inference; consistent with LocalDB docs using `%LOCALAPPDATA%` and MSIX containerization behavior in the [MSIX overview](https://learn.microsoft.com/en-us/windows/msix/overview))*).
+**Data placement:** per-user data (SQLite DB, `private-files/`, logs) belongs in `%LocalAppData%\Herring\` (Velopack already installs the app there; MSIX redirects writes into the package's per-user app-data area — either way, code should use `Environment.GetFolderPath(SpecialFolder.LocalApplicationData)`, *(inference; consistent with LocalDB docs using `%LOCALAPPDATA%` and MSIX containerization behavior in the [MSIX overview](https://learn.microsoft.com/en-us/windows/msix/overview))*).
 
 **Velopack health:** actively maintained — latest release 1.2.0 (~3 months before research date), commits within weeks, 2.3k stars, successor lineage from Clowd.Squirrel/Squirrel.Windows ([GitHub repo](https://github.com/velopack/velopack)).
 
-### Recommendation for hr-sat (installer)
+### Recommendation for Herring (installer)
 
-**Velopack** for the desktop edition: one-click no-admin Setup.exe into `%LocalAppData%`, delta updates from any static host (internal file share/HTTPS), zero config. Reconsider MSIX only if corporate IT explicitly wants Intune/GPO-managed deployment — then budget for a signing solution (Azure Artifact Signing if the org is eligible; otherwise an internal CA cert pushed via GPO removes the per-device trust pain, *(inference)*). Sign whatever you ship regardless; unsigned anything triggers SmartScreen.
+**Velopack** for the desktop edition: one-click no-admin Setup.exe using `Herring` as the product and package identity, installing into `%LocalAppData%\Herring\`, with delta updates from any static host (internal file share or HTTPS) and zero config. Reconsider MSIX only if corporate IT explicitly wants Intune/GPO-managed deployment — then budget for a signing solution (Azure Artifact Signing if the org is eligible; otherwise an internal CA cert pushed via GPO removes the per-device trust pain, *(inference)*). Sign whatever you ship regardless; unsigned anything triggers SmartScreen.
 
 ---
 
@@ -166,7 +168,7 @@ From [Microsoft Learn — Applying Migrations](https://learn.microsoft.com/en-us
 
 ### 4.3 Backup/restore UX for a local app
 
-With the SQLite design, the entire app state = one DB file + the `private-files/` tree under `%LocalAppData%\hr-sat\`. Export = zip those; import = replace and restart. That is the whole UX — build a menu item for it, *(inference)*.
+With the SQLite design, the entire app state = one DB file + the `private-files/` tree under `%LocalAppData%\Herring\`. Export = zip those; import = replace and restart. That is the whole UX — build a menu item for it, *(inference)*.
 
 ### 4.4 Long-term roadmap
 
@@ -175,7 +177,7 @@ With the SQLite design, the entire app state = one DB file + the `private-files/
 - **Phase 3 (on-prem multi-user):** same codebase, Npgsql provider selected via config, published self-contained, run as a **Windows Service** on one Windows machine/VM ([Windows Service hosting](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/windows-service?view=aspnetcore-10.0)) or in Docker; desktops connect via browser. This is the cheapest on-prem story — no desktop client needed at all for multi-user.
 - **Decisions now that keep the path open:** provider selected by config (done — one line in Program.cs); connection string from config/env only (already true); port configurable (Kestrel `UseUrls`/env — trivial); no Postgres-only SQL in feature code (only the one `FOR UPDATE` — gate it now); file storage behind `IPrivateFileStorage` with configurable root (already true).
 
-### Recommendation for hr-sat (updates & path)
+### Recommendation for Herring (updates and path)
 
 Velopack delta updates + `MigrateAsync()` at startup + copy-the-file backup before migrating + expand/contract migration discipline + forward-only releases (never ship a "rollback" that expects a downgraded DB). Treat the Windows-Service central deployment as the answer to "on-prem multi-user" rather than stretching the desktop single-user install.
 

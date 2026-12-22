@@ -118,38 +118,7 @@ function onPageBeforeEnter() {
             class="flex items-center rounded-lg py-0.5 text-white no-underline focus-visible:outline-2 focus-visible:outline-white/70"
             :class="collapsed ? 'mx-auto justify-center gap-0 px-0' : 'gap-2.5 px-1.5'"
           >
-            <svg
-              width="36"
-              height="36"
-              viewBox="0 0 128 128"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              class="shrink-0"
-              aria-hidden="true"
-            >
-              <rect width="128" height="128" rx="28" fill="#1457D6" />
-              <path
-                d="M33.6 82.6C32 68.4 40.6 50.4 54.2 37.2C67.8 24 86 19 98.2 24.4C107.2 28.4 109 38.4 102.4 48C95.4 58.4 82.4 66.6 68.6 71.2C58 74.8 51.4 79.2 48 86.8L56.8 107.6C50.5333 103.6 44.4667 101.133 38.6 100.2C32.8667 99.4 26.6667 100.8 20 104.4L33.6 82.6Z"
-                stroke="#FFFEF8"
-                stroke-width="7.4"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-              <path
-                d="M67.2002 40C68.0002 46.9333 71.2669 52 77.0002 55.2"
-                stroke="#FFFEF8"
-                stroke-width="6.6"
-                stroke-linecap="round"
-              />
-              <path
-                d="M89.9998 41.6C92.8717 41.6 95.1998 39.2719 95.1998 36.4C95.1998 33.5281 92.8717 31.2 89.9998 31.2C87.1279 31.2 84.7998 33.5281 84.7998 36.4C84.7998 39.2719 87.1279 41.6 89.9998 41.6Z"
-                fill="#FFFEF8"
-              />
-              <path
-                d="M88.8001 61.6L100 56.6L97.4001 66.6L101.6 77.2L94.6001 84L87.6001 77.2L91.8001 66.8L88.8001 61.6Z"
-                fill="#FFFEF8"
-              />
-            </svg>
+            <img src="/favicon.svg" width="36" height="36" alt="" aria-hidden="true" class="shrink-0" />
             <span
               v-if="!collapsed"
               class="font-display text-2xl font-bold leading-none tracking-[-0.02em] text-white"
@@ -255,37 +224,7 @@ function onPageBeforeEnter() {
               @click="mobileMenuOpen = true"
             />
             <RouterLink to="/" class="flex items-center gap-2 text-white no-underline">
-              <svg
-                width="30"
-                height="30"
-                viewBox="0 0 128 128"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                aria-hidden="true"
-              >
-                <rect width="128" height="128" rx="28" fill="#1457D6" />
-                <path
-                  d="M33.6 82.6C32 68.4 40.6 50.4 54.2 37.2C67.8 24 86 19 98.2 24.4C107.2 28.4 109 38.4 102.4 48C95.4 58.4 82.4 66.6 68.6 71.2C58 74.8 51.4 79.2 48 86.8L56.8 107.6C50.5333 103.6 44.4667 101.133 38.6 100.2C32.8667 99.4 26.6667 100.8 20 104.4L33.6 82.6Z"
-                  stroke="#FFFEF8"
-                  stroke-width="7.4"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-                <path
-                  d="M67.2002 40C68.0002 46.9333 71.2669 52 77.0002 55.2"
-                  stroke="#FFFEF8"
-                  stroke-width="6.6"
-                  stroke-linecap="round"
-                />
-                <path
-                  d="M89.9998 41.6C92.8717 41.6 95.1998 39.2719 95.1998 36.4C95.1998 33.5281 92.8717 31.2 89.9998 31.2C87.1279 31.2 84.7998 33.5281 84.7998 36.4C84.7998 39.2719 87.1279 41.6 89.9998 41.6Z"
-                  fill="#FFFEF8"
-                />
-                <path
-                  d="M88.8001 61.6L100 56.6L97.4001 66.6L101.6 77.2L94.6001 84L87.6001 77.2L91.8001 66.8L88.8001 61.6Z"
-                  fill="#FFFEF8"
-                />
-              </svg>
+              <img src="/favicon.svg" width="30" height="30" alt="" aria-hidden="true" class="shrink-0" />
               <span class="font-display text-xl font-bold tracking-[-0.02em]">Herring</span>
             </RouterLink>
           </header>

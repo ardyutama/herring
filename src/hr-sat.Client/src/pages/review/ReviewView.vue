@@ -28,6 +28,7 @@ import { candidateFilterStateFromQuery } from '@/features/candidates/filter'
 import type { CandidateDetailsPayload } from '@/features/review/api'
 import { formatPriorApplicationAnnouncement } from '@/features/review/format'
 import { notePhraseByIndex, type NotePhrase } from '@/features/review/notePhrases'
+import { setDocumentTitle } from '@/shared/documentTitle'
 
 const props = defineProps<{
   id: string
@@ -258,6 +259,16 @@ function onNotePhraseShortcut(index: number) {
     onNotePhraseInsert(phrase)
   }
 }
+
+watch(
+  candidate,
+  (current) => {
+    if (current) {
+      setDocumentTitle(candidateDisplayName(current))
+    }
+  },
+  { immediate: true },
+)
 
 watch(candidate, (current) => {
   if (!current || current.id === displayedCandidateId) {

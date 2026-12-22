@@ -2,7 +2,7 @@
 
 Canonical brand identity, icon kit, lockups, and reference sketches for **Herring**, exported from Figma (`Herring Brand & Logo Exploration`, page `03 · Finalists — Dapper vs Signal (Green + Blue)`, finalized right-hand pair `22:366` and `22:295`).
 
-> **Scope note:** This folder contains exported brand artifacts and core brand/surface tokens only. The Vue client (`src/hr-sat.Client/`) and `docs/adr/0008-client-design-language.md` remain unchanged until client integration.
+> **Integration note:** The Herring identity and Spring Green Lead semantic status palette are integrated into `src/hr-sat.Client/src/style.css`, client favicons in `src/hr-sat.Client/public/{favicon.ico,favicon.svg,apple-touch-icon.png}`, and the amended [`docs/adr/0008-client-design-language.md`](../adr/0008-client-design-language.md).
 
 ---
 
@@ -52,13 +52,21 @@ Core brand and surface colors are published in machine-readable form in [`tokens
 | **Mark Warm White** | Tile Mark Color | `#FFFEF8` | Stroke and fill for the Dapper Leap mark inside Cobalt tiles |
 | **Dark Green Pill** | Accent Pill Surface | `#0B2A24` | Dark accent pill background paired with mint ink `#6EE7C1` |
 
-### App Semantic Mapping (TBD)
+### App Semantic Mapping (Spring Green Lead)
 
-CV-sorting semantic review statuses (**Shortlisted**, **Flagged**, **Rejected**, and **Technical Failure / Error**) are **intentionally excluded** from `tokens.json` and `tokens.css` in this export.
+Application semantic status tokens are locked by the amended [`docs/adr/0008-client-design-language.md`](../adr/0008-client-design-language.md), implemented in `src/hr-sat.Client/src/style.css`, and published in [`tokens.json`](./tokens.json) and [`tokens.css`](./tokens.css).
 
-- The Figma brandkit mockup shows `Shortlist` in Cobalt Blue (`#1457D6`), `Flag` in Spring Green (`#25CE8A`), and `Reject` in muted slate.
-- The current HR SAT client ([`docs/adr/0008-client-design-language.md`](../adr/0008-client-design-language.md)) uses Green (`#1c7c43`) for Shortlisted/Success, Warm Amber (`#b45309`) for Flagged, and Red (`#c94f4f`) for Rejected/Error.
-- Reconciling semantic review statuses against the brand guardrails is deferred to the dedicated client integration / ADR-0008 update step.
+| Status | Background | Foreground | Solid Fill | Ink on Solid |
+| --- | --- | --- | --- | --- |
+| **Shortlisted** | `#D6F5E6` | `#05573A` | `#25CE8A` | `#11161C` |
+| **Flagged** | `#FDECC4` | `#6A3A00` | `#F4B73F` | `#11161C` |
+| **Rejected** | `#E6EBF2` | `#33425A` | `#475569` | `#FFFFFF` |
+| **New** | `#E7EFFD` | `#0F3D9C` | | |
+| **Hired** | `#1457D6` | `#FFFFFF` | | |
+| **Filled** | `#D6F5E6` | `#05573A` | | |
+| **Runaway / Error** | `#FBE4E2` | `#8C1D18` | `#B42318` | |
+| **Open vacancy / round badge** | `#111F31` | `#25CE8A` | | |
+| **Closed vacancy / round badge** | `#E6EBF2` | `#33425A` | | |
 
 ---
 
@@ -101,7 +109,7 @@ CV-sorting semantic review statuses (**Shortlisted**, **Flagged**, **Rejected**,
 | `herring-app-surface-card.png` | `22:414` | `1024×912` PNG (`@2x`) | Panel 03 (`03 · Product Application`) |
 | `herring-app-surface-mockup.png` | `22:416` | `912×728` PNG (`@2x`) | Bare browser window app surface mockup crop |
 
-> **Provenance note:** Both Figma source frames (`22:366` and `22:295`) are synchronized to the canonical palette (`#1457D6` Cobalt Marine, `#111F31` Deep Harbor, `#25CE8A` Spring Green, `#F2F7FB` Cool Canvas), and all standalone files in `icons/` and `lockups/` standardize on the 4-vector `#FFFEF8` Dapper Leap mark (`22:297`).
+> **Provenance note:** Both Figma source frames (`22:366` and `22:295`) are synchronized to the canonical palette (`#1457D6` Cobalt Marine, `#111F31` Deep Harbor, `#25CE8A` Spring Green, `#F2F7FB` Cool Canvas), and all standalone files in `icons/` and `lockups/` standardize on the 4-vector `#FFFEF8` Dapper Leap mark (`22:297`). The exported Figma board PNG retains early finalist copy (`Signal Herring` fallback note, `Prepared Replies` nav label, and footer stamp). `BRAND.md`, `CONTEXT.md`, and `docs/adr/0008-client-design-language.md` are authoritative.
 
 ### Icons & Favicons (`docs/brand/icons/`)
 

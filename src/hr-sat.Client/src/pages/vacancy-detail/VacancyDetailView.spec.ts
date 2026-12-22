@@ -60,6 +60,26 @@ describe('VacancyDetailView', () => {
 
     expect(wrapper.find('[aria-label="Loading vacancy"]').exists()).toBe(false)
     expect(wrapper.find('h1').text()).toBe('Painter')
+    expect(document.title).toBe('Painter — Herring')
+    wrapper.unmount()
+  })
+
+  it('updates document.title with the loaded vacancy title', async () => {
+    document.title = 'Vacancy — Herring'
+    stubFetch(
+      () => vacancyDetails({ title: 'Senior Electrician' }),
+      (url) => {
+        if (url.includes('/candidates')) {
+          return Promise.resolve(jsonResponse(pagedCandidates([])))
+        }
+        return undefined
+      },
+    )
+
+    const { wrapper } = mountView('1')
+    await flushPromises()
+
+    expect(document.title).toBe('Senior Electrician — Herring')
     wrapper.unmount()
   })
 })

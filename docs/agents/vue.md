@@ -32,6 +32,10 @@ discipline, API/routing, and the placement test are owned by
 [`.agents/skills/vue-feature-slices/SKILL.md`](../../.agents/skills/vue-feature-slices/SKILL.md)
 (ADR-0011). This section carries only the repo-specific deltas the skill does not.
 
+- Use `Herring` as the user-facing product brand for UI copy, icons, public documentation,
+  API reference titles, and future desktop installers and data paths. Keep `hr-sat` as the
+  internal repository, project, and namespace prefix (`hr-sat.slnx`, `src/hr-sat.*`,
+  `hr_sat.*`).
 - Keep the project name `hr-sat.Client` with PascalCase `Client`; use kebab-case for client
   feature and page directories and PascalCase for Vue component filenames.
 - UI and styling: Nuxt UI v4 is the component source of truth and Tailwind CSS v4 the

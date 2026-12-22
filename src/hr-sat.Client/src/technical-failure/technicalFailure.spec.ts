@@ -68,6 +68,7 @@ afterEach(() => {
 
 describe('Technical Failure', () => {
   it('domain: technical failure keeps the app shell alive around a failed route render', async () => {
+    document.title = 'Vacancies — Herring'
     const { app, root } = await mountApp('/broken')
 
     expect(toastAdd).toHaveBeenCalledWith({
@@ -78,6 +79,7 @@ describe('Technical Failure', () => {
     expect(root.textContent).toContain('Something went wrong')
     expect(root.textContent).toContain('Back to Vacancies')
     expect(root.textContent).toContain('Vacancies')
+    expect(document.title).toBe('Something went wrong — Herring')
 
     app.unmount()
   })
