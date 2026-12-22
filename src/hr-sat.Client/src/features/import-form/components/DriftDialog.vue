@@ -38,6 +38,11 @@ const statusLine = computed(() => {
   return 'Confirming keeps the mapping and labels and continues the import.'
 })
 
+const driftTitle = computed(() => {
+  const count = props.changes.length
+  return count === 1 ? '1 column label differs' : `${count} column labels differ`
+})
+
 const introLine = computed(() => {
   const count = props.changes.length
   const columns = count === 1 ? '1 column' : `${count} columns`
@@ -68,40 +73,43 @@ function bindingLine(change: FormHeaderChangeView): string {
   >
     <template #body>
       <div class="flex flex-col gap-4">
-        <UAlert
-          color="neutral"
-          variant="subtle"
-          icon="i-lucide-info"
-          :title="introLine"
-        />
+        <section class="rounded-[12px] border border-[#f0d594] bg-[#fff9e8] p-3.5">
+          <h3 class="flex items-center gap-2 font-display text-[15px] font-bold text-fl-fg">
+            <UIcon name="i-lucide-triangle-alert" class="size-4 shrink-0" aria-hidden="true" />
+            Header drift detected · {{ driftTitle }}
+          </h3>
+          <p class="mt-1 text-[13px] text-slate-ink">{{ introLine }}</p>
 
-        <ul class="flex flex-col gap-2" role="list" aria-label="Changed columns">
-          <li
-            v-for="change in props.changes"
-            :key="change.ordinal"
-            class="flex flex-col gap-1 rounded-lg border border-default px-3 py-2"
+          <div
+            class="mt-3 grid grid-cols-[3rem_minmax(0,1fr)_minmax(0,1fr)_5rem] gap-x-3 px-2 pb-1.5 font-mono text-[11px] font-medium tracking-[0.08em] text-slate-ink uppercase"
+            aria-hidden="true"
           >
-            <p class="text-sm font-medium text-highlighted">{{ bindingLine(change) }}</p>
-            <dl class="flex flex-col gap-0.5 text-sm">
-              <div class="flex gap-2">
-                <dt class="w-10 shrink-0 text-muted">Was:</dt>
-                <dd class="min-w-0 break-words text-highlighted">{{ change.was }}</dd>
-              </div>
-              <div class="flex gap-2">
-                <dt class="w-10 shrink-0 text-muted">Now:</dt>
-                <dd
-                  class="min-w-0 break-words"
-                  :class="change.missing ? 'italic text-muted' : 'text-highlighted'"
-                >
-                  {{ change.now }}
-                </dd>
-              </div>
-            </dl>
-          </li>
-        </ul>
+            <span>#</span>
+            <span>Layout header (old)</span>
+            <span>File header (new)</span>
+            <span>Change</span>
+          </div>
+          <ul class="flex flex-col" role="list" aria-label="Changed columns">
+            <li
+              v-for="change in props.changes"
+              :key="change.ordinal"
+              class="grid grid-cols-[3rem_minmax(0,1fr)_minmax(0,1fr)_5rem] gap-x-3 gap-y-0.5 border-t border-[#f0d594]/60 bg-[#fff1c9] px-2 py-2 text-[13px] text-ink"
+            >
+              <span class="font-mono font-bold">C{{ change.ordinal }}</span>
+              <span class="min-w-0 font-semibold break-words">{{ change.was }}</span>
+              <span
+                class="min-w-0 font-semibold break-words"
+                :class="change.missing ? 'italic text-slate-ink' : ''"
+              >{{ change.now }}</span>
+              <span class="font-semibold">{{ change.missing ? 'Removed' : 'Renamed' }}</span>
+              <p class="col-span-full text-xs font-normal text-slate-ink">{{ bindingLine(change) }}</p>
+            </li>
+          </ul>
+        </section>
 
         <UAlert
           v-if="props.alert"
+          class="shrink-0"
           :color="props.alert.color"
           variant="subtle"
           icon="i-lucide-triangle-alert"
@@ -114,10 +122,10 @@ function bindingLine(change: FormHeaderChangeView): string {
 
     <template #footer>
       <div class="flex w-full flex-col gap-3">
-        <p class="text-sm text-muted" role="status">
+        <p class="text-[13px] text-slate-ink" role="status">
           {{ statusLine }}
         </p>
-        <div class="flex justify-end gap-2">
+        <div class="flex flex-wrap justify-end gap-2">
           <UButton
             color="neutral"
             variant="outline"
@@ -128,7 +136,7 @@ function bindingLine(change: FormHeaderChangeView): string {
           </UButton>
           <UButton
             color="neutral"
-            variant="soft"
+            variant="outline"
             icon="i-lucide-pencil-line"
             :disabled="props.busy"
             @click="emit('remap')"

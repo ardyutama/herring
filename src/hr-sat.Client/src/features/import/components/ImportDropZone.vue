@@ -76,9 +76,9 @@ function emitFiles(files: File[]) {
 
 <template>
   <div
-    class="dropzone flex min-h-60 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-accented bg-muted p-10 text-center transition-colors"
+    class="dropzone flex min-h-60 flex-col items-center justify-center gap-2 rounded-[12px] border-2 border-dashed border-[#aebfd4] bg-[#f8fbfe] p-10 text-center transition-colors hover:border-cobalt hover:bg-cobalt-tint/50"
     :class="{
-      'dropzone--active border-primary bg-primary/10': dragOver,
+      'dropzone--active border-cobalt bg-cobalt-tint': dragOver,
       'dropzone--busy border-solid': busy,
     }"
     role="region"
@@ -89,16 +89,16 @@ function emitFiles(files: File[]) {
     @drop.prevent="onDrop"
   >
     <span
-      class="dropzone__icon mb-2 inline-flex size-14 items-center justify-center rounded-xl bg-primary/10 text-primary"
-      :class="{ 'bg-default': dragOver }"
+      class="dropzone__icon mb-2 inline-flex size-12 items-center justify-center rounded-[12px] bg-cobalt-tint text-cobalt"
+      :class="{ 'bg-white': dragOver }"
       aria-hidden="true"
     >
-      <UIcon name="i-lucide-upload" class="size-7" />
+      <UIcon name="i-lucide-upload" class="size-6" />
     </span>
-    <p class="dropzone__title text-lg font-semibold text-highlighted">
+    <p class="dropzone__title font-display text-lg font-bold text-ink">
       Drop .eml files or a Google Forms .csv export
     </p>
-    <p class="dropzone__hint max-w-md text-sm text-muted">
+    <p class="dropzone__hint max-w-md text-[13px] text-slate-ink">
       Each email becomes a candidate of this vacancy; a form export imports one candidate per
       row, keeping the latest response.
     </p>

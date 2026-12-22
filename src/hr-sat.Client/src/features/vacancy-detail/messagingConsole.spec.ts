@@ -7,21 +7,18 @@ import type {
   EmailTemplateKind,
   EmailTemplateWritePayload,
 } from '@/features/email-templates/api'
-import EmailTemplatesDialog from '@/features/email-templates/components/EmailTemplatesDialog.vue'
+import EmailTemplatesPanel from '@/features/email-templates/components/EmailTemplatesPanel.vue'
 import PreparedMessageListDialog from '@/features/prepared-messages/components/PreparedMessageListDialog.vue'
+import type {
+  PreparedMessageAudience,
+  PreparedMessageTab,
+} from '@/features/prepared-messages/format'
 import type { VacancyRound } from '@/features/vacancies/api'
 import { useMessagingConsole } from './useMessagingConsole'
 
-// The messaging console has no production wrapper component: the page binds it.
-// This spec-local harness (the testing.md spec-local harness admission, the
-// import-console precedent) wires the composer to the flow's two dialogs and
-// its entry chrome so the messaging scenarios run at the console's seam. It is
-// scaffolding local to this spec — never production code.
 const MessagingConsoleHarness = defineComponent({
   props: {
     id: { type: String, required: true },
-    // Feeds the templates dialog's read-only mode; the closed-vacancy scenario
-    // mounts with 'closed'.
     status: { type: String as PropType<'open' | 'closed'>, default: 'open' },
   },
   setup(props) {
@@ -41,26 +38,23 @@ const MessagingConsoleHarness = defineComponent({
     const { preparedMessages, emailTemplates } = messaging
     const summaries = messaging.messagingSummary.summaries
 
-    // The dialog emits save/remove; the harness owns the try/catch and settles
-    // the outcome back through the exposed handles — the same canonical
-    // form-dialog seam the view runs.
-    const templatesDialog = shallowRef<InstanceType<typeof EmailTemplatesDialog>>()
+    const templatesPanel = shallowRef<InstanceType<typeof EmailTemplatesPanel>>()
 
     async function onSave(kind: EmailTemplateKind, payload: EmailTemplateWritePayload) {
       try {
-        await emailTemplates.save(kind, payload)
-        templatesDialog.value?.saveSucceeded()
+        await messaging.saveTemplate(kind, payload)
+        templatesPanel.value?.saveSucceeded(kind)
       } catch (error) {
-        templatesDialog.value?.saveFailed(error)
+        templatesPanel.value?.saveFailed(kind, error)
       }
     }
 
     async function onRemove(kind: EmailTemplateKind) {
       try {
-        await emailTemplates.remove(kind)
-        templatesDialog.value?.removeSettled(kind)
+        await messaging.removeTemplate(kind)
+        templatesPanel.value?.removeSettled(kind)
       } catch (error) {
-        templatesDialog.value?.removeSettled(kind, error)
+        templatesPanel.value?.removeSettled(kind, error)
       }
     }
 
@@ -69,7 +63,7 @@ const MessagingConsoleHarness = defineComponent({
         h(
           'button',
           { type: 'button', onClick: () => messaging.openPrepared() },
-          'Send email to all candidates',
+          'Send email',
         ),
         // Per-candidate send mirrors the page's CandidateList row action.
         ...(summaries.value ?? []).map((candidate) =>
@@ -83,52 +77,57 @@ const MessagingConsoleHarness = defineComponent({
             `Send email to ${candidateDisplayName(candidate)}`,
           ),
         ),
-        h(PreparedMessageListDialog, {
-          open: messaging.preparedOpen.value,
-          'onUpdate:open': (open: boolean) => {
-            messaging.preparedOpen.value = open
+        h(
+          PreparedMessageListDialog,
+          {
+            open: messaging.preparedOpen.value,
+            'onUpdate:open': (open: boolean) => {
+              messaging.preparedOpen.value = open
+            },
+            activeTab: messaging.activeTab.value,
+            'onUpdate:activeTab': (tab: PreparedMessageTab) => {
+              messaging.activeTab.value = tab
+            },
+            audience: messaging.audience.value,
+            'onUpdate:audience': (value: PreparedMessageAudience) => {
+              messaging.audience.value = value
+            },
+            vacancyTitle: 'Welder',
+            roundName: messaging.sendRoundName.value,
+            singleCandidate: messaging.isSingleScope.value,
+            viewState: preparedMessages.viewState.value,
+            loadError: preparedMessages.loadError.value,
+            rows: preparedMessages.rows.value,
+            missingEmail: preparedMessages.missingEmail.value,
+            excludedUndecided: preparedMessages.excludedUndecided.value,
+            excludedOutcome: preparedMessages.excludedOutcome.value,
+            excludedScreenedOut: preparedMessages.excludedScreenedOut.value,
+            missingTemplateKinds: preparedMessages.missingTemplateKinds.value,
+            copiedCandidateId: preparedMessages.copiedCandidateId.value,
+            onOpenReview: () => {},
+            onRetry: preparedMessages.retry,
+            onCopy: preparedMessages.copy,
+            onReload: preparedMessages.load,
           },
-          candidateCount: messaging.sendCandidates.value.length,
-          roundName: messaging.sendRoundName.value,
-          viewState: preparedMessages.viewState.value,
-          loadError: preparedMessages.loadError.value,
-          rows: preparedMessages.rows.value,
-          contactableCount: preparedMessages.contactableCount.value,
-          missingEmail: preparedMessages.missingEmail.value,
-          excludedUndecided: preparedMessages.excludedUndecided.value,
-          excludedOutcome: preparedMessages.excludedOutcome.value,
-          missingTemplateKinds: preparedMessages.missingTemplateKinds.value,
-          copiedCandidateId: preparedMessages.copiedCandidateId.value,
-          onEditTemplates: messaging.openEmailTemplates,
-          // The router navigation this emit drives stays page-level (the
-          // composer exposes nothing for it) — the harness has no router.
-          onOpenReview: () => {},
-          onRetry: preparedMessages.retry,
-          onCopy: preparedMessages.copy,
-          onReload: preparedMessages.load,
-        }),
-        h(EmailTemplatesDialog, {
-          ref: templatesDialog,
-          open: messaging.emailTemplatesOpen.value,
-          'onUpdate:open': (open: boolean) => {
-            messaging.emailTemplatesOpen.value = open
+          {
+            templates: () =>
+              h(EmailTemplatesPanel, {
+                ref: templatesPanel,
+                vacancyId: props.id,
+                status: props.status,
+                roundCandidates: summaries.value ?? [],
+                templates: emailTemplates.templates.value,
+                loadError: emailTemplates.loadError.value,
+                viewState: emailTemplates.viewState.value,
+                saving: emailTemplates.saving.value,
+                deleting: emailTemplates.deleting.value,
+                sources: emailTemplates.sources.value,
+                onReload: emailTemplates.load,
+                onSave,
+                onRemove,
+              }),
           },
-          vacancyId: props.id,
-          vacancyTitle: 'Welder',
-          openedOn: '2026-08-27',
-          status: props.status,
-          candidates: summaries.value ?? [],
-          templates: emailTemplates.templates.value,
-          loadError: emailTemplates.loadError.value,
-          viewState: emailTemplates.viewState.value,
-          saving: emailTemplates.saving.value,
-          deleting: emailTemplates.deleting.value,
-          sources: emailTemplates.sources.value,
-          onReload: emailTemplates.load,
-          onLoadSources: emailTemplates.loadSources,
-          onSave,
-          onRemove,
-        }),
+        ),
       ])
   },
 })
@@ -152,9 +151,6 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 type FetchHandler = (url: string, init?: RequestInit) => Promise<Response> | undefined
 
-// The console touches five endpoints: the messaging summary (eager on mount)
-// and the four email-templates routes behind the dialogs. Anything else is
-// unstubbed and fails the test.
 function stubFetch(handler: FetchHandler): void {
   vi.stubGlobal(
     'fetch',
@@ -208,7 +204,6 @@ function messagingFetch(
         ),
       )
     }
-    // Eager on mount: the round's full unpaged list feeds both dialogs.
     if (url.endsWith('/messaging-summary')) {
       return Promise.resolve(jsonResponse(options.candidates?.() ?? []))
     }
@@ -275,6 +270,16 @@ function buttonIn(root: Element, text: string): HTMLButtonElement {
   return button as HTMLButtonElement
 }
 
+function tabIn(root: Element, text: string): HTMLButtonElement {
+  const tab = Array.from(root.querySelectorAll('[role="tab"]')).find((candidate) =>
+    candidate.textContent?.includes(text),
+  )
+  if (!tab) {
+    throw new Error(`Expected a "${text}" tab`)
+  }
+  return tab as HTMLButtonElement
+}
+
 async function selectMenuOption(trigger: Element, optionLabel: string) {
   await new DOMWrapper(trigger).trigger('keydown', { key: 'ArrowDown' })
   await flushPromises()
@@ -287,12 +292,11 @@ async function selectMenuOption(trigger: Element, optionLabel: string) {
   await flushPromises()
 }
 
-/** Opens the prepared-messages dialog through the Send To All chrome button. */
 async function openPreparedDialog(wrapper: VueWrapper) {
   const button = wrapper
     .findAll('button')
-    .find((candidate) => candidate.text().includes('Send email to all candidates'))
-  expect(button, 'a Send email to all candidates button').toBeDefined()
+    .find((candidate) => candidate.text().trim() === 'Send email')
+  expect(button, 'a Send email button').toBeDefined()
   await button!.trigger('click')
   await flushPromises()
 }
@@ -318,6 +322,8 @@ describe('useMessagingConsole · email templates and prepared messages', () => {
   describe('US-19: email templates', () => {
     function emailTemplate(kind: 'shortlisted' | 'rejected') {
       return {
+        id: kind === 'shortlisted' ? 1 : 2,
+        vacancyId: 1,
         kind,
         subject: 'Good news, {{candidate_name}}',
         body: 'Hi {{candidate_name}}, we would like to invite you to an interview.',
@@ -338,63 +344,65 @@ describe('useMessagingConsole · email templates and prepared messages', () => {
       return bodyElement(`[aria-label="${heading}"]`)
     }
 
-    async function openEmailTemplatesDialog(wrapper: VueWrapper) {
-      // The Send To All button opens the prepared-messages dialog; the
-      // templates dialog stacks on top of it through the Edit templates action.
+    async function openTemplatesTab(wrapper: VueWrapper) {
       await openPreparedDialog(wrapper)
-      await new DOMWrapper(buttonIn(topDialog(), 'Edit templates')).trigger('click')
+      await new DOMWrapper(tabIn(topDialog(), 'Edit Templates')).trigger('click')
       await flushPromises()
     }
 
-    it('opens the email templates dialog with both template sections', async () => {
+    it('opens the Edit Templates tab with inline Shortlisted and Rejected forms and placeholder legend', async () => {
       stubFetch(messagingFetch())
 
       const wrapper = mountConsole()
       await flushPromises()
-      await openEmailTemplatesDialog(wrapper)
+      await openTemplatesTab(wrapper)
 
       const dialog = topDialog()
-      expect(dialog.textContent).toContain('Email templates')
-      expect(dialog.textContent).toContain('Welder · Opened')
+      expect(dialog.textContent).toContain('Prepared Messages')
+      expect(dialog.textContent).toContain('Welder · Round 1')
       expect(dialog.textContent).toContain('Shortlisted template')
       expect(dialog.textContent).toContain('Rejected template')
-      expect(dialog.textContent).toContain('No shortlisted template yet.')
-      expect(dialog.textContent).toContain('No rejected template yet.')
+      expect(dialog.querySelector('[aria-label="Shortlisted subject"]')).not.toBeNull()
+      expect(dialog.querySelector('[aria-label="Shortlisted body"]')).not.toBeNull()
+      expect(dialog.querySelector('[aria-label="Rejected subject"]')).not.toBeNull()
+      expect(dialog.querySelector('[aria-label="Rejected body"]')).not.toBeNull()
+      expect(dialog.textContent).toContain('{{candidate_name}}')
+      expect(dialog.textContent).toContain('{{vacancy_title}}')
       wrapper.unmount()
     })
 
-    it('creates the shortlisted template with the typed subject and body', async () => {
+    it('creates the shortlisted template inline and re-renders the Messages tab', async () => {
       let putBody: unknown
+      let storedTemplates: unknown[] = []
       stubFetch(
         messagingFetch({
+          templates: () => storedTemplates,
+          candidates: () => [bobSummary({ contactEmail: 'bob@example.com' })],
           onUpsert: (_kind, body) => {
             putBody = body
-            return { kind: 'shortlisted', ...(body as object) }
+            const saved = { id: 1, vacancyId: 1, kind: 'shortlisted', ...(body as object) }
+            storedTemplates = [saved]
+            return saved
           },
+          onRender: () => ({
+            subject: 'Welcome to the team',
+            body: 'Hi Bob Builder, welcome!',
+          }),
         }),
       )
 
       const wrapper = mountConsole()
       await flushPromises()
-      await openEmailTemplatesDialog(wrapper)
+      await openTemplatesTab(wrapper)
 
-      await new DOMWrapper(buttonIn(templateSection('Shortlisted template'), 'Create template')).trigger(
-        'click',
-      )
-      await flushPromises()
-
-      const editor = topDialog()
-      expect(editor.textContent).toContain('Create shortlisted template')
-      // The viewed round has no candidates: the draft passes through unrendered.
-      expect(editor.textContent).toContain('Import candidates to preview a prepared message.')
-
-      await new DOMWrapper(editor.querySelector('input') as HTMLElement).setValue(
-        'Welcome to the team',
-      )
-      await new DOMWrapper(editor.querySelector('textarea') as HTMLElement).setValue(
-        'Hi {{candidate_name}}, welcome!',
-      )
-      await new DOMWrapper(buttonIn(editor, 'Create template')).trigger('click')
+      const section = templateSection('Shortlisted template')
+      await new DOMWrapper(
+        section.querySelector('[aria-label="Shortlisted subject"]') as HTMLElement,
+      ).setValue('Welcome to the team')
+      await new DOMWrapper(
+        section.querySelector('[aria-label="Shortlisted body"]') as HTMLElement,
+      ).setValue('Hi {{candidate_name}}, welcome!')
+      await new DOMWrapper(buttonIn(section, 'Create template')).trigger('click')
       await flushPromises()
 
       expect(putBody).toEqual({
@@ -404,11 +412,16 @@ describe('useMessagingConsole · email templates and prepared messages', () => {
       expect(toastAdd).toHaveBeenCalledWith(
         expect.objectContaining({ title: 'Shortlisted template saved', color: 'success' }),
       )
-      expect(templateSection('Shortlisted template').textContent).toContain('Welcome to the team')
+      expect(section.textContent).toContain('Saved')
+
+      await new DOMWrapper(tabIn(topDialog(), 'Messages')).trigger('click')
+      await flushPromises()
+      expect(topDialog().textContent).toContain('Welcome to the team')
+      expect(topDialog().textContent).toContain('Hi Bob Builder, welcome!')
       wrapper.unmount()
     })
 
-    it('views a template and renders the prepared message for the matching candidate', async () => {
+    it('previews a template and renders the prepared message for the matching candidate', async () => {
       let renderBody: unknown
       stubFetch(
         messagingFetch({
@@ -426,9 +439,9 @@ describe('useMessagingConsole · email templates and prepared messages', () => {
 
       const wrapper = mountConsole()
       await flushPromises()
-      await openEmailTemplatesDialog(wrapper)
+      await openTemplatesTab(wrapper)
 
-      await new DOMWrapper(buttonIn(templateSection('Shortlisted template'), 'View')).trigger(
+      await new DOMWrapper(buttonIn(templateSection('Shortlisted template'), 'Preview')).trigger(
         'click',
       )
       await flushPromises()
@@ -458,21 +471,21 @@ describe('useMessagingConsole · email templates and prepared messages', () => {
       wrapper.unmount()
     })
 
-    it('copies a template from a previous vacancy into a pre-filled editor', async () => {
+    it('copies a template from a previous vacancy into the inline form and saves on submit', async () => {
       let putBody: unknown
       stubFetch(
         messagingFetch({
           sources: { shortlisted: [plumberSource()] },
           onUpsert: (_kind, body) => {
             putBody = body
-            return { kind: 'shortlisted', ...(body as object) }
+            return { id: 1, vacancyId: 1, kind: 'shortlisted', ...(body as object) }
           },
         }),
       )
 
       const wrapper = mountConsole()
       await flushPromises()
-      await openEmailTemplatesDialog(wrapper)
+      await openTemplatesTab(wrapper)
 
       const section = templateSection('Shortlisted template')
       expect(section.textContent).toContain('Copy from a previous vacancy')
@@ -480,20 +493,26 @@ describe('useMessagingConsole · email templates and prepared messages', () => {
       expect(copyPicker).not.toBeNull()
       await selectMenuOption(copyPicker as HTMLElement, 'Plumber')
 
-      const editor = topDialog()
-      expect(editor.textContent).toContain('Copied from Plumber')
-      expect((editor.querySelector('input') as HTMLInputElement).value).toBe('Copied subject')
-      expect((editor.querySelector('textarea') as HTMLTextAreaElement).value).toBe('Copied body')
+      expect(section.textContent).toContain(
+        'Copied from Plumber — nothing is saved until you save.',
+      )
+      expect(
+        (section.querySelector('[aria-label="Shortlisted subject"]') as HTMLInputElement).value,
+      ).toBe('Copied subject')
+      expect(
+        (section.querySelector('[aria-label="Shortlisted body"]') as HTMLTextAreaElement).value,
+      ).toBe('Copied body')
+      expect(putBody).toBeUndefined()
 
       // Nothing persisted until HR saves; the save upserts an independent copy.
-      await new DOMWrapper(buttonIn(editor, 'Create template')).trigger('click')
+      await new DOMWrapper(buttonIn(section, 'Create template')).trigger('click')
       await flushPromises()
 
       expect(putBody).toEqual({ subject: 'Copied subject', body: 'Copied body' })
       wrapper.unmount()
     })
 
-    it('keeps a copied template after closing and reopening email templates', async () => {
+    it('keeps a copied template after closing and reopening Prepared Messages', async () => {
       let storedTemplates: unknown[] = []
       stubFetch(
         messagingFetch({
@@ -509,25 +528,27 @@ describe('useMessagingConsole · email templates and prepared messages', () => {
 
       const wrapper = mountConsole()
       await flushPromises()
-      await openEmailTemplatesDialog(wrapper)
+      await openTemplatesTab(wrapper)
 
       const section = templateSection('Shortlisted template')
       const copyPicker = section.querySelector('[aria-label="Copy from a previous vacancy"]')
       expect(copyPicker).not.toBeNull()
       await selectMenuOption(copyPicker as HTMLElement, 'Plumber')
 
-      const editor = topDialog()
-      await new DOMWrapper(buttonIn(editor, 'Create template')).trigger('click')
+      await new DOMWrapper(buttonIn(section, 'Create template')).trigger('click')
       await flushPromises()
 
-      // The templates dialog is stacked on the prepared-messages dialog; close the top one.
-      const closeButton = topDialog().querySelector('button[aria-label="Close"]')
-      expect(closeButton).not.toBeNull()
-      await new DOMWrapper(closeButton as HTMLButtonElement).trigger('click')
+      await new DOMWrapper(buttonIn(topDialog(), 'Done')).trigger('click')
       await flushPromises()
 
-      await openEmailTemplatesDialog(wrapper)
-      expect(templateSection('Shortlisted template').textContent).toContain('Copied subject')
+      await openTemplatesTab(wrapper)
+      expect(
+        (
+          templateSection('Shortlisted template').querySelector(
+            '[aria-label="Shortlisted subject"]',
+          ) as HTMLInputElement
+        ).value,
+      ).toBe('Copied subject')
       wrapper.unmount()
     })
 
@@ -546,13 +567,12 @@ describe('useMessagingConsole · email templates and prepared messages', () => {
 
       const wrapper = mountConsole()
       await flushPromises()
-      await openEmailTemplatesDialog(wrapper)
+      await openTemplatesTab(wrapper)
 
       const section = templateSection('Shortlisted template')
       await new DOMWrapper(buttonIn(section, 'Delete')).trigger('click')
       await flushPromises()
 
-      // The section footer morphs into the inline confirm.
       expect(section.textContent).toContain('Delete this template?')
       await new DOMWrapper(buttonIn(section, 'Delete')).trigger('click')
       await flushPromises()
@@ -561,9 +581,10 @@ describe('useMessagingConsole · email templates and prepared messages', () => {
       expect(toastAdd).toHaveBeenCalledWith(
         expect.objectContaining({ title: 'Shortlisted template deleted', color: 'success' }),
       )
-      expect(templateSection('Shortlisted template').textContent).toContain(
-        'No shortlisted template yet.',
-      )
+      expect(section.textContent).toContain('Not saved yet')
+      expect(
+        (section.querySelector('[aria-label="Shortlisted subject"]') as HTMLInputElement).value,
+      ).toBe('')
       wrapper.unmount()
     })
 
@@ -583,7 +604,7 @@ describe('useMessagingConsole · email templates and prepared messages', () => {
 
       const wrapper = mountConsole({ status: 'closed' })
       await flushPromises()
-      await openEmailTemplatesDialog(wrapper)
+      await openTemplatesTab(wrapper)
 
       const dialog = topDialog()
       expect(dialog.textContent).toContain(
@@ -592,6 +613,7 @@ describe('useMessagingConsole · email templates and prepared messages', () => {
 
       const shortlisted = templateSection('Shortlisted template')
       expect(buttonIn(shortlisted, 'View')).toBeDefined()
+      expect(shortlisted.querySelectorAll('input, textarea').length).toBe(0)
       expect(
         shortlisted.querySelectorAll('button').length,
         'no mutating buttons on the existing template',
@@ -600,6 +622,7 @@ describe('useMessagingConsole · email templates and prepared messages', () => {
       const rejected = templateSection('Rejected template')
       expect(rejected.textContent).toContain('No rejected template yet.')
       expect(rejected.textContent).not.toContain('Create template')
+      expect(rejected.querySelectorAll('input, textarea').length).toBe(0)
       // Copy-from stays available on a closed vacancy.
       const copyPicker = rejected.querySelector('[aria-label="Copy from a previous vacancy"]')
       expect(copyPicker).not.toBeNull()
@@ -655,8 +678,6 @@ describe('useMessagingConsole · email templates and prepared messages', () => {
       const wrapper = mountConsole()
       await flushPromises()
 
-      // The per-candidate chrome mirrors the page's row send: the same dialog,
-      // filtered to Bob.
       const sendBob = wrapper
         .findAll('button')
         .find((candidate) => candidate.text().includes('Send email to Bob Builder'))
@@ -665,8 +686,10 @@ describe('useMessagingConsole · email templates and prepared messages', () => {
       await flushPromises()
 
       const dialog = topDialog()
-      expect(dialog.textContent).toContain('Prepared messages')
-      expect(dialog.textContent).toContain('1 candidate in Round 1')
+      expect(dialog.textContent).toContain('Prepared Messages')
+      expect(dialog.textContent).toContain('Welder · Round 1')
+      expect(dialog.querySelector('[aria-label="Audience"]')).toBeNull()
+      expect(dialog.textContent).toContain('1 message ready.')
       expect(dialog.textContent).toContain('Bob Builder')
       expect(dialog.textContent).toContain('Good news, Bob Builder')
       expect(dialog.textContent).toContain('We would like to invite you to an interview.')
@@ -680,7 +703,8 @@ describe('useMessagingConsole · email templates and prepared messages', () => {
       wrapper.unmount()
     })
 
-    it('US-19: Send To All prepares one message per contactable candidate and names who was left out', async () => {
+    it('US-19: Send To All prepares messages, counts every left-out reason, and filters by Audience without re-rendering cached rows', async () => {
+      let renderCalls = 0
       stubFetch(
         messagingFetch({
           templates: () => [shortlistedTemplate(), rejectedTemplate()],
@@ -705,8 +729,15 @@ describe('useMessagingConsole · email templates and prepared messages', () => {
               sourceSenderEmail: 'eve@example.com',
               reviewStatus: 'rejected',
             }),
+            candidateSummary(6, {
+              sourceSenderName: 'Sam Screened',
+              sourceSenderEmail: 'sam@example.com',
+              reviewStatus: 'new',
+              screenedOut: true,
+            }),
           ],
           onRender: (body) => {
+            renderCalls += 1
             const { candidateId } = body as { candidateId: number }
             const names: Record<number, string> = { 2: 'Bob Builder', 3: 'Carol Welder' }
             return {
@@ -722,10 +753,9 @@ describe('useMessagingConsole · email templates and prepared messages', () => {
       await openPreparedDialog(wrapper)
 
       const dialog = topDialog()
-      // Scope is the selected round's full list; exclusions are counted with reasons.
-      expect(dialog.textContent).toContain('5 candidates in Round 1')
+      expect(dialog.textContent).toContain('Welder · Round 1')
       expect(dialog.textContent).toContain(
-        'Contacting 2 of 5 candidates — 1 is new or flagged, 1 already has a hire outcome.',
+        '2 messages ready · 4 left out: 1 undecided (New/Flagged), 1 with a Hire Outcome, 1 screened out, 1 without an email address.',
       )
 
       // One prepared message per Contactable Candidate, each rendered with their data.
@@ -734,17 +764,29 @@ describe('useMessagingConsole · email templates and prepared messages', () => {
       expect(dialog.textContent).toContain('Update for Carol Welder')
       expect(dialog.textContent).not.toContain('Hilda')
       expect(dialog.textContent).not.toContain('Alice Applicant')
+      expect(renderCalls).toBe(2)
 
-      // The email-less rejected candidate is named in her own section, never silently
-      // skipped. The fix path her button takes (the review workspace) is page wiring.
       const missingSection = dialog.querySelector('[aria-label="Needs an email address"]')
       expect(missingSection).not.toBeNull()
       expect(missingSection!.textContent).toContain('Eve Emailless')
+      expect(missingSection!.textContent).toContain('no email on file')
       expect(buttonIn(missingSection as Element, 'Add email in review')).toBeDefined()
+
+      const audiencePicker = dialog.querySelector('[aria-label="Audience"]')
+      expect(audiencePicker).not.toBeNull()
+      await selectMenuOption(audiencePicker as HTMLElement, 'Shortlisted (Bench)')
+
+      expect(dialog.textContent).toContain(
+        '1 message ready · 1 left out: 1 with a Hire Outcome.',
+      )
+      expect(dialog.querySelectorAll('a[href^="mailto:"]')).toHaveLength(1)
+      expect(dialog.textContent).toContain('Update for Bob Builder')
+      expect(dialog.textContent).not.toContain('Update for Carol Welder')
+      expect(renderCalls).toBe(2)
       wrapper.unmount()
     })
 
-    it('US-19: a missing template blocks that kind with a path to create it', async () => {
+    it('US-19: a missing template blocks that kind and Create template switches to the Edit Templates tab', async () => {
       stubFetch(
         messagingFetch({
           templates: () => [rejectedTemplate()],
@@ -766,16 +808,14 @@ describe('useMessagingConsole · email templates and prepared messages', () => {
       await openPreparedDialog(wrapper)
 
       const dialog = topDialog()
-      // The rejected candidate's message is prepared; the missing shortlisted kind
-      // is called out with a path forward — the app never invents default copy.
       expect(dialog.textContent).toContain('Update for Carol Welder')
       expect(dialog.textContent).toContain('No shortlisted template yet')
       expect(dialog.textContent).not.toContain('bob@example.com')
 
-      // Create template stacks the templates dialog on top of the prepared list.
       await new DOMWrapper(buttonIn(dialog, 'Create template')).trigger('click')
       await flushPromises()
-      expect(topDialog().textContent).toContain('Email templates')
+      expect(tabIn(dialog, 'Edit Templates').getAttribute('aria-selected')).toBe('true')
+      expect(dialog.querySelector('[aria-label="Shortlisted subject"]')).not.toBeNull()
       wrapper.unmount()
     })
 

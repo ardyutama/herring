@@ -18,9 +18,10 @@ vi.mock('vue-pdf-embed', () => ({
   default: {
     name: 'VuePdfEmbed',
     props: ['source', 'page', 'width'],
-    emits: ['loaded', 'loading-failed'],
-    mounted(this: { $emit: (event: string, payload: unknown) => void }) {
+    emits: ['loaded', 'rendered', 'loading-failed'],
+    mounted(this: { $emit: (event: string, payload?: unknown) => void }) {
       this.$emit('loaded', { numPages: 5 })
+      this.$emit('rendered')
     },
     template: '<div data-testid="pdf-page" :data-page="page" />',
   },
@@ -314,6 +315,20 @@ function stubApi(
   })
   vi.stubGlobal('fetch', mock)
   return { requests }
+}
+
+function holdCandidateDetails(id: number): () => void {
+  const stubbedFetch = globalThis.fetch
+  let release: () => void = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    const held =
+      (init?.method ?? 'GET') === 'GET' && String(input).endsWith(`/candidates/${id}`)
+    return held ? gate.then(() => stubbedFetch(input, init)) : stubbedFetch(input, init)
+  })
+  return release
 }
 
 async function mountReview(
@@ -684,6 +699,70 @@ describe('ReviewView', () => {
 
     expect(picker.text()).toContain('references.pdf')
     expect(wrapper.find('[data-testid="pdf-page"]').attributes('data-page')).toBe('1')
+    wrapper.unmount()
+  })
+
+  it('US-17: switching candidates keeps the workspace mounted while the next one loads', async () => {
+    stubApi()
+    const releaseCandidate2 = holdCandidateDetails(2)
+    const { wrapper, router } = await mountReview()
+    await flushPromises()
+
+    await findButton(wrapper, 'Next').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.params.candidateId).toBe('2')
+    expect(wrapper.find('[aria-label="Loading review workspace"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Jane Doe')
+    expect(wrapper.text()).toContain('1 / 2')
+    expect(hasButton(wrapper, 'Shortlist')).toBe(true)
+
+    releaseCandidate2()
+    await flushPromises()
+
+    expect(wrapper.find('[aria-label="Loading review workspace"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Bob Builder')
+    expect(wrapper.text()).toContain('2 / 2')
+    wrapper.unmount()
+  })
+
+  it('US-17: going back to a mutated candidate shows its saved state without reloading', async () => {
+    const { requests } = stubApi()
+    const { wrapper } = await mountReview()
+    await flushPromises()
+
+    await wrapper.find('textarea[aria-label="Candidate notes"]').setValue('Strong on VAT')
+    await findButton(wrapper, 'Next').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Bob Builder')
+
+    await findButton(wrapper, 'Prev').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[aria-label="Loading review workspace"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Jane Doe')
+    expect(
+      (wrapper.find('textarea[aria-label="Candidate notes"]').element as HTMLTextAreaElement).value,
+    ).toBe('Strong on VAT')
+    expect(
+      requests.filter((request) => request.method === 'GET' && request.url.endsWith('/candidates/1')),
+    ).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('US-17: switching candidates closes an open Candidate Details edit form', async () => {
+    stubApi()
+    const { wrapper } = await mountReview()
+    await flushPromises()
+
+    await findButton(wrapper, 'Edit').trigger('click')
+    expect(wrapper.find('input[aria-label="Candidate name"]').exists()).toBe(true)
+
+    await findButton(wrapper, 'Next').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Bob Builder')
+    expect(wrapper.find('input[aria-label="Candidate name"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -1106,7 +1185,7 @@ describe('ReviewView', () => {
 
     const outcomes = wrapper.find('[aria-label="Hire outcomes"]')
     expect(outcomes.exists()).toBe(true)
-    expect(wrapper.find('button[aria-label="Set hire outcome"]').text()).toContain('Set outcome')
+    expect(wrapper.find('button[aria-label="Hire outcome: Bench"]').text()).toContain('Hire outcome: Bench')
 
     await openOutcomeMenu(wrapper)
     expect(findMenuItem('Mark Hired').text()).toContain('⇧H')
@@ -1538,7 +1617,7 @@ describe('ReviewView', () => {
 
     // Hire outcome remains enabled because the vacancy is still open.
     expect(wrapper.find('[aria-label="Hire outcomes"]').exists()).toBe(true)
-    const outcomeTrigger = wrapper.find('[aria-label="Set hire outcome"]')
+    const outcomeTrigger = wrapper.find('button[aria-label="Hire outcome: Bench"]')
     expect(outcomeTrigger.attributes('disabled')).toBeUndefined()
     wrapper.unmount()
   })

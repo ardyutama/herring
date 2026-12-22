@@ -1,9 +1,17 @@
 import { computed, shallowRef, watch, type Ref } from 'vue'
 import type { CandidateSummary } from '@/features/candidates/api'
 import { useMessagingSummary } from '@/features/candidates/useMessagingSummary'
+import type {
+  EmailTemplateKind,
+  EmailTemplateWritePayload,
+} from '@/features/email-templates/api'
 import { useEmailTemplates } from '@/features/email-templates/useEmailTemplates'
 import { usePreparedMessages } from '@/features/prepared-messages/usePreparedMessages'
-import { sendScope } from '@/features/prepared-messages/format'
+import {
+  sendScope,
+  type PreparedMessageAudience,
+  type PreparedMessageTab,
+} from '@/features/prepared-messages/format'
 import { roundDisplayName } from '@/features/intake-rounds/useIntakeRounds'
 import type { VacancyRound } from '@/features/vacancies/api'
 
@@ -15,17 +23,6 @@ export interface MessagingConsoleInput {
   selectedRound: Ref<VacancyRound | null>
 }
 
-/**
- * The vacancy-detail messaging console: composes the messaging summary (the
- * round's full unpaged candidate list), the Prepared Message list, and the
- * Email Templates flow, and owns what crosses between them — the send-scope
- * derivation (one candidate vs the whole round), the round naming, the two
- * dialog open flags, and the templates-revision signal: closing the templates
- * dialog bumps a revision the prepared-messages leaf watches to re-render.
- * Everything single-leaf (copy/retry/reload, save/remove, sources laziness)
- * stays on the leaves; the view binds it directly. Router navigation
- * (`@open-review`) stays in the view — the router is the seam between flows.
- */
 export function useMessagingConsole(input: MessagingConsoleInput) {
   const { vacancyId, roundId } = input
 
@@ -34,19 +31,12 @@ export function useMessagingConsole(input: MessagingConsoleInput) {
 
   const preparedOpen = shallowRef(false)
   const preparedCandidate = shallowRef<CandidateSummary | null>(null)
-  const emailTemplatesOpen = shallowRef(false)
-  // Closing the templates dialog re-renders the prepared messages against the
-  // edited templates — the revision never leaves the console.
-  const templatesRevision = shallowRef(0)
+  const activeTab = shallowRef<PreparedMessageTab>('messages')
+  const audience = shallowRef<PreparedMessageAudience>('all')
 
-  watch(emailTemplatesOpen, (isOpen, wasOpen) => {
-    if (wasOpen && !isOpen) {
-      templatesRevision.value += 1
-    }
-  })
-
-  const sendCandidates = computed(() =>
-    sendScope(preparedCandidate.value, messagingSummary.summaries.value ?? []),
+  const isSingleScope = computed(() => preparedCandidate.value !== null)
+  const sendCandidates = computed<CandidateSummary[] | null>(() =>
+    sendScope(preparedCandidate.value, messagingSummary.summaries.value),
   )
   const sendRoundName = computed(() => {
     const round = input.selectedRound.value
@@ -57,30 +47,63 @@ export function useMessagingConsole(input: MessagingConsoleInput) {
     vacancyId,
     sendCandidates,
     preparedOpen,
-    templatesRevision,
+    audience,
   )
 
-  function openPrepared(candidate?: CandidateSummary) {
+  watch([preparedOpen, activeTab], ([isOpen, tab]) => {
+    if (isOpen && tab === 'templates') {
+      void emailTemplates.load()
+      emailTemplates.loadSources('shortlisted')
+      emailTemplates.loadSources('rejected')
+    }
+  })
+
+  function openPrepared(
+    candidate?: CandidateSummary,
+    initialAudience?: PreparedMessageAudience,
+  ) {
     preparedCandidate.value = candidate ?? null
+    activeTab.value = 'messages'
+    audience.value =
+      candidate !== undefined
+        ? 'all'
+        : initialAudience === 'shortlisted' || initialAudience === 'rejected'
+          ? initialAudience
+          : 'all'
     preparedOpen.value = true
   }
 
   function openEmailTemplates() {
-    emailTemplatesOpen.value = true
+    activeTab.value = 'templates'
+    preparedOpen.value = true
+  }
+
+  async function saveTemplate(
+    kind: EmailTemplateKind,
+    payload: EmailTemplateWritePayload,
+  ): Promise<void> {
+    await emailTemplates.save(kind, payload)
+    preparedMessages.invalidate()
+  }
+
+  async function removeTemplate(kind: EmailTemplateKind): Promise<void> {
+    await emailTemplates.remove(kind)
+    preparedMessages.invalidate()
   }
 
   return {
-    // The composed leaves: the view binds their state and intents directly.
     messagingSummary,
     preparedMessages,
     emailTemplates,
-    // Console-owned wiring: open flags (the prepared one is a constructor
-    // input to usePreparedMessages), the send-scope derivation, open intents.
     preparedOpen,
-    emailTemplatesOpen,
+    activeTab,
+    audience,
+    isSingleScope,
     sendCandidates,
     sendRoundName,
     openPrepared,
     openEmailTemplates,
+    saveTemplate,
+    removeTemplate,
   }
 }

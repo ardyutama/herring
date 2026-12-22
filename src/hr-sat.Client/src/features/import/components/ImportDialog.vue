@@ -63,7 +63,7 @@ watch(
           icon="i-lucide-file-x"
           title="Nothing was uploaded"
           role="alert"
-          class="mt-3"
+          class="mt-3 shrink-0"
         >
           <template #description>
             <ul class="list-disc pl-4">
@@ -78,7 +78,7 @@ watch(
           icon="i-lucide-circle-check"
           :title="summary"
           role="status"
-          class="mt-3"
+          class="mt-3 shrink-0"
         />
         <UAlert
           v-if="alert"
@@ -88,7 +88,7 @@ watch(
           :title="alert.title"
           :description="alert.description"
           role="alert"
-          class="mt-3"
+          class="mt-3 shrink-0"
         />
       </div>
     </template>

@@ -18,7 +18,6 @@ const props = withDefaults(
   defineProps<{
     vacancyId: string
     candidates: CandidateSummary[]
-    requirements: string[]
     receivedSort: ReceivedSort
     /** Current 1-based page; the list is server-paged. */
     page: number
@@ -47,7 +46,6 @@ function sendLabel(candidate: CandidateSummary): string {
     : `Send email — ${contactBlockReason(classification)}`
 }
 
-/** Decision 3 (issue 04): muted glyph before the name identifies the intake source. */
 const sourceIcons: Record<string, string> = {
   email: 'i-lucide-mail',
   form: 'i-lucide-file-text',
@@ -58,6 +56,11 @@ const sourceLabels: Record<string, string> = {
   form: 'Form Response',
 }
 
+const sourceTints: Record<string, string> = {
+  email: 'bg-[#eaf0f7] text-slate-ink',
+  form: 'bg-cobalt-tint text-cobalt',
+}
+
 function sourceIcon(candidate: CandidateSummary): string {
   return sourceIcons[candidate.intakeSource] ?? 'i-lucide-help-circle'
 }
@@ -66,35 +69,41 @@ function sourceLabel(candidate: CandidateSummary): string {
   return sourceLabels[candidate.intakeSource] ?? candidate.intakeSource
 }
 
-const reviewStatusLabels: Record<CandidateReviewStatus, string> = {
-  new: 'New',
-  flagged: 'Flagged',
-  shortlisted: 'Shortlisted',
-  rejected: 'Rejected',
+function sourceTint(candidate: CandidateSummary): string {
+  return sourceTints[candidate.intakeSource] ?? sourceTints.email!
 }
 
-const reviewStatusColors: Record<CandidateReviewStatus, 'success' | 'error' | 'neutral' | 'primary'> = {
-  new: 'primary',
-  flagged: 'neutral',
-  shortlisted: 'success',
-  rejected: 'error',
+interface StatusPill {
+  label: string
+  tone: string
+  icon?: string
 }
 
-const hireOutcomeLabels: Record<Exclude<CandidateHireOutcome, 'none'>, string> = {
-  hired: 'Hired',
-  runaway: 'Runaway',
-  declined: 'Declined',
+const reviewStatusPills: Record<CandidateReviewStatus, StatusPill> = {
+  new: { label: 'New', tone: 'herring-badge-new' },
+  flagged: { label: 'Flagged', tone: 'herring-badge-flagged', icon: 'i-lucide-flag' },
+  shortlisted: { label: 'Shortlisted', tone: 'herring-badge-shortlisted', icon: 'i-lucide-check' },
+  rejected: { label: 'Rejected', tone: 'herring-badge-rejected', icon: 'i-lucide-x' },
 }
 
-const hireOutcomeColors: Record<Exclude<CandidateHireOutcome, 'none'>, 'success' | 'error' | 'neutral'> = {
-  hired: 'success',
-  runaway: 'error',
-  declined: 'neutral',
+const hireOutcomePills: Record<Exclude<CandidateHireOutcome, 'none'>, StatusPill> = {
+  hired: { label: 'Hired', tone: 'herring-badge-hired', icon: 'i-lucide-check' },
+  runaway: { label: 'Runaway', tone: 'herring-badge-runaway', icon: 'i-lucide-triangle-alert' },
+  declined: { label: 'Declined', tone: 'herring-badge-declined' },
+}
+
+const benchPill: StatusPill = { label: 'Bench', tone: 'herring-badge-bench' }
+
+function outcomePill(candidate: CandidateSummary): StatusPill | null {
+  if (candidate.hireOutcome !== 'none') {
+    return hireOutcomePills[candidate.hireOutcome]
+  }
+  return candidate.reviewStatus === 'shortlisted' ? benchPill : null
 }
 
 // Column proportions applied via <colgroup> so the semantic table keeps a fixed layout.
 // Order is fixed by the S3 sketch: Candidate | Received | CV | Notes | Review status | Actions.
-const columnWidths = ['24%', '14%', '8%', '28%', '12%', '7.5rem']
+const columnWidths = ['27%', '16%', '10%', '20%', '18%', '6.5rem']
 
 // The pager only exists when a second page does — a one-page round is not dead UI.
 const showPagination = computed(() => props.total > props.pageSize)
@@ -119,60 +128,37 @@ function collapsedRuleCount(candidate: CandidateSummary): number {
 
 <template>
   <div>
-    <div
-      v-if="requirements.length > 0"
-      class="border-b border-default px-5 py-3"
-    >
-      <div
-        class="flex flex-wrap items-center gap-2"
-        role="group"
-        aria-label="Skills requirements"
-      >
-        <span class="shrink-0 text-xs font-semibold uppercase tracking-[0.06em] text-muted">Skills requirements</span>
-        <div class="flex flex-wrap gap-1.5">
-          <UBadge
-            v-for="requirement in requirements"
-            :key="requirement"
-            color="neutral"
-            variant="subtle"
-          >
-            {{ requirement }}
-          </UBadge>
-        </div>
-      </div>
-    </div>
-
     <div class="overflow-x-auto">
-      <table class="ctable w-full min-w-[56rem] table-fixed border-collapse">
+      <table class="ctable w-full table-fixed border-collapse md:min-w-[56rem]">
       <colgroup>
         <col v-for="width in columnWidths" :key="width" :style="{ width }" />
       </colgroup>
       <thead class="ctable__head">
         <tr>
-          <th class="ctable__col border-b border-default px-2 pb-3 pt-2 text-left text-xs font-semibold uppercase tracking-[0.06em] text-muted first:pl-5 last:pr-5" scope="col">Candidate</th>
+          <th class="ctable__th" scope="col">Candidate</th>
           <th
-            class="ctable__col border-b border-default px-2 pb-3 pt-2 text-left text-xs font-semibold uppercase tracking-[0.06em] text-muted first:pl-5 last:pr-5"
+            class="ctable__th"
             scope="col"
             :aria-sort="receivedSort === 'oldest' ? 'ascending' : 'descending'"
           >
             <button
               type="button"
-              class="-mx-1 -my-0.5 inline-flex cursor-pointer items-center gap-1 rounded-md px-1 py-0.5 uppercase tracking-[0.06em] transition-colors hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
+              class="-mx-1 -my-0.5 inline-flex cursor-pointer items-center gap-1 rounded-md px-1 py-0.5 uppercase tracking-[0.06em] transition-colors hover:text-cobalt focus-visible:outline-2 focus-visible:outline-primary"
               :title="receivedSort === 'oldest' ? 'Oldest first - click for newest first' : 'Newest first - click for oldest first'"
               @click="emit('toggleReceivedSort')"
             >
               Received
               <UIcon
-                :name="receivedSort === 'oldest' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'"
+                :name="receivedSort === 'oldest' ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
                 class="size-3.5"
                 aria-hidden="true"
               />
             </button>
           </th>
-          <th class="ctable__col border-b border-default px-2 pb-3 pt-2 text-left text-xs font-semibold uppercase tracking-[0.06em] text-muted first:pl-5 last:pr-5" scope="col">CV</th>
-          <th class="ctable__col border-b border-default px-2 pb-3 pt-2 text-left text-xs font-semibold uppercase tracking-[0.06em] text-muted first:pl-5 last:pr-5" scope="col">Notes</th>
-          <th class="ctable__col border-b border-default px-2 pb-3 pt-2 text-left text-xs font-semibold uppercase tracking-[0.06em] text-muted first:pl-5 last:pr-5" scope="col">Review status</th>
-          <th class="ctable__col ctable__col--actions border-b border-default px-2 pb-3 pt-0 text-left text-xs font-semibold uppercase tracking-[0.06em] text-muted first:pl-5 last:pr-5" scope="col">
+          <th class="ctable__th" scope="col">CV</th>
+          <th class="ctable__th" scope="col">Notes</th>
+          <th class="ctable__th" scope="col">Review status</th>
+          <th class="ctable__th" scope="col">
             <span class="sr-only">Actions</span>
           </th>
         </tr>
@@ -180,14 +166,14 @@ function collapsedRuleCount(candidate: CandidateSummary): number {
 
       <!-- Page transitions keep the chrome stable and swap in shape-matched
            skeleton rows (ADR-0008 #14) — no full-panel spinner. -->
-      <tbody v-if="pending" aria-busy="true" aria-label="Loading candidates">
+      <tbody v-if="pending" class="herring-skeleton-delayed" aria-busy="true" aria-label="Loading candidates">
         <tr v-for="n in 4" :key="n" class="crow">
-          <td class="ctable__col border-b border-default px-2 py-4 first:pl-5 last:pr-5"><USkeleton class="h-4 w-3/4" /></td>
-          <td class="ctable__col border-b border-default px-2 py-4 first:pl-5 last:pr-5"><USkeleton class="h-3 w-16" /></td>
-          <td class="ctable__col border-b border-default px-2 py-4 first:pl-5 last:pr-5"><USkeleton class="h-4 w-4" /></td>
-          <td class="ctable__col border-b border-default px-2 py-4 first:pl-5 last:pr-5"><USkeleton class="h-3 w-1/2" /></td>
-          <td class="ctable__col border-b border-default px-2 py-4 first:pl-5 last:pr-5"><USkeleton class="h-5 w-20 rounded-full" /></td>
-          <td class="ctable__col border-b border-default px-2 py-4 first:pl-5 last:pr-5" />
+          <td class="ctable__col"><USkeleton class="h-4 w-3/4" /></td>
+          <td class="ctable__col"><USkeleton class="h-3 w-16" /></td>
+          <td class="ctable__col"><USkeleton class="h-4 w-4" /></td>
+          <td class="ctable__col"><USkeleton class="h-3 w-1/2" /></td>
+          <td class="ctable__col"><USkeleton class="h-5 w-20 rounded-full" /></td>
+          <td class="ctable__col" />
         </tr>
       </tbody>
 
@@ -195,121 +181,160 @@ function collapsedRuleCount(candidate: CandidateSummary): number {
         <tr
           v-for="candidate in candidates"
           :key="candidate.id"
-          class="crow group cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+          class="crow cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+          :class="{ 'crow--screened': candidate.screenedOut }"
           tabindex="0"
           :aria-label="`Open ${candidateDisplayName(candidate)} for review`"
           @click="emit('review', candidate)"
           @keydown.enter.prevent="emit('review', candidate)"
           @keydown.space.prevent="emit('review', candidate)"
         >
-            <td class="ctable__col crow__name border-b border-default px-2 py-4 align-middle transition-colors first:pl-5 last:pr-5 group-hover:bg-muted">
-            <span class="flex min-w-0 items-center gap-1.5">
+          <td class="ctable__col crow__name">
+            <div class="flex min-w-0 items-center gap-3">
               <UTooltip :text="sourceLabel(candidate)">
-                <UIcon
-                  :name="sourceIcon(candidate)"
-                  class="size-4 shrink-0 text-muted"
-                  :aria-label="sourceLabel(candidate)"
-                />
+                <span
+                  class="grid size-[30px] shrink-0 place-items-center rounded-lg"
+                  :class="sourceTint(candidate)"
+                >
+                  <UIcon
+                    :name="sourceIcon(candidate)"
+                    class="size-4"
+                    :aria-label="sourceLabel(candidate)"
+                  />
+                </span>
               </UTooltip>
-              <span class="crow__name-text block max-w-full truncate text-sm font-semibold text-highlighted">{{ candidateDisplayName(candidate) }}</span>
-            </span>
-            <!-- Fired-rule chips stack under the name: no new column, the
-                 colgroup never reflows on toggle (decision 26). -->
-            <div
-              v-if="candidate.firedRules.length > 0"
-              class="mt-1 flex max-w-full flex-col items-start gap-1"
-            >
-              <UTooltip
-                v-for="rule in visibleRules(candidate)"
-                :key="rule.index"
-                :text="rule.display"
-              >
-                <UBadge color="neutral" variant="subtle" class="crow__rule-chip max-w-full truncate">
-                  {{ rule.display }}
-                </UBadge>
-              </UTooltip>
-              <UTooltip v-if="collapsedRuleCount(candidate) > 0">
-                <UBadge color="neutral" variant="outline">
-                  +{{ collapsedRuleCount(candidate) }} more rules
-                </UBadge>
-                <template #content>
-                  <ul class="flex max-w-72 flex-col gap-1">
-                    <li
-                      v-for="rule in candidate.firedRules"
-                      :key="rule.index"
-                    >{{ rule.display }}</li>
-                  </ul>
-                </template>
-              </UTooltip>
+              <div class="min-w-0">
+                <span
+                  class="crow__name-text block max-w-full truncate text-sm font-semibold"
+                  :class="candidate.screenedOut ? 'text-slate-ink' : 'text-ink'"
+                >{{ candidateDisplayName(candidate) }}</span>
+                <div
+                  v-if="candidate.firedRules.length > 0"
+                  class="mt-1 flex max-w-full flex-wrap items-center gap-1"
+                >
+                  <UTooltip
+                    v-for="rule in visibleRules(candidate)"
+                    :key="rule.index"
+                    :text="rule.display"
+                  >
+                    <span class="crow__rule-chip herring-chip herring-chip-rule min-h-5 max-w-full truncate px-2 py-0 text-[11.5px]">
+                      {{ rule.display }}
+                    </span>
+                  </UTooltip>
+                  <UTooltip v-if="collapsedRuleCount(candidate) > 0">
+                    <span class="herring-chip herring-chip-rule min-h-5 px-2 py-0 text-[11.5px]">
+                      +{{ collapsedRuleCount(candidate) }} more rules
+                    </span>
+                    <template #content>
+                      <ul class="flex max-w-72 flex-col gap-1">
+                        <li
+                          v-for="rule in candidate.firedRules"
+                          :key="rule.index"
+                        >{{ rule.display }}</li>
+                      </ul>
+                    </template>
+                  </UTooltip>
+                </div>
+                <span
+                  v-else
+                  class="block max-w-full truncate text-[13px] text-slate-ink"
+                >{{ candidate.contactEmail ?? 'No email address' }}</span>
+              </div>
             </div>
           </td>
 
-          <td class="ctable__col crow__received border-b border-default px-2 py-4 align-middle transition-colors first:pl-5 last:pr-5 group-hover:bg-muted">
-            <span class="block truncate text-xs tabular-nums text-muted">{{ formatReceivedAt(candidate.sourceSentAt) }}</span>
+          <td class="ctable__col crow__received">
+            <span class="block whitespace-nowrap text-[12.5px] text-slate-ink tabular-nums">{{ formatReceivedAt(candidate.sourceSentAt) }}</span>
           </td>
 
-          <td class="ctable__col crow__cv border-b border-default px-2 py-4 align-middle transition-colors first:pl-5 last:pr-5 group-hover:bg-muted">
-            <!-- Decision 1 (issue 04): the CV cell is a four-state matrix. Form
-                 candidates carry a Drive link, never a local PDF, so they must not
-                 show the email "No CV" gap badge. -->
+          <td class="ctable__col crow__cv">
             <template v-if="candidate.intakeSource === 'form'">
-              <UButton
+              <a
                 v-if="safeCvLink(candidate)"
-                :to="safeCvLink(candidate)!"
+                :href="safeCvLink(candidate)!"
                 target="_blank"
                 rel="noopener"
-                icon="i-lucide-external-link"
-                color="neutral"
-                variant="link"
-                class="px-0"
+                class="inline-flex items-center gap-1.5 text-[13px] text-ink hover:text-cobalt focus-visible:outline-2 focus-visible:outline-primary"
                 title="Open CV link in a new tab"
                 @click.stop
-              >Link</UButton>
-              <UBadge v-else color="warning" variant="subtle" icon="i-lucide-file-warning">No CV link</UBadge>
+              >
+                <UIcon name="i-lucide-link" class="size-4 shrink-0" aria-hidden="true" />
+                Link
+              </a>
+              <span v-else class="inline-flex items-center gap-1.5 text-[13px] text-[#5b6a7e]">
+                <UIcon name="i-lucide-x" class="size-4 shrink-0" aria-hidden="true" />
+                No CV link
+              </span>
             </template>
             <template v-else>
               <span
                 v-if="candidate.cvDocumentCount > 0"
-                class="inline-flex items-center text-muted"
+                class="inline-flex items-center gap-1.5 text-[13px] text-ink"
                 :title="candidate.cvDocumentCount === 1 ? '1 CV document' : `${candidate.cvDocumentCount} CV documents`"
               >
-                <UIcon name="i-lucide-paperclip" class="size-4" aria-hidden="true" />
+                <UIcon name="i-lucide-paperclip" class="size-4 shrink-0" aria-hidden="true" />
+                <span aria-hidden="true">{{ candidate.cvDocumentCount === 1 ? 'CV.pdf' : `${candidate.cvDocumentCount} PDFs` }}</span>
                 <span class="sr-only">{{ candidate.cvDocumentCount === 1 ? '1 CV document' : `${candidate.cvDocumentCount} CV documents` }}</span>
               </span>
-              <UBadge v-else color="warning" variant="subtle" icon="i-lucide-file-warning">No CV</UBadge>
+              <span v-else class="inline-flex items-center gap-1.5 text-[13px] text-[#5b6a7e]">
+                <UIcon name="i-lucide-x" class="size-4 shrink-0" aria-hidden="true" />
+                No CV
+              </span>
             </template>
           </td>
 
-          <td class="ctable__col border-b border-default px-2 py-4 align-middle transition-colors first:pl-5 last:pr-5 group-hover:bg-muted">
-            <span v-if="candidate.notes" class="crow__notes block truncate text-xs text-muted">{{ candidate.notes }}</span>
-            <span v-else class="crow__placeholder text-xs text-muted">—</span>
+          <td class="ctable__col crow__notes-cell" :class="{ 'max-md:!hidden': !candidate.notes }">
+            <span v-if="candidate.notes" class="crow__notes block truncate text-[13px] text-slate-ink max-md:whitespace-normal">{{ candidate.notes }}</span>
+            <span v-else class="crow__placeholder text-[13px] text-[#64748b]">—</span>
           </td>
 
-          <td class="ctable__col border-b border-default px-2 py-4 align-middle transition-colors first:pl-5 last:pr-5 group-hover:bg-muted">
+          <td class="ctable__col crow__status">
             <div class="flex flex-wrap items-center gap-1.5">
-              <UBadge :color="reviewStatusColors[candidate.reviewStatus]" variant="subtle">
-                {{ reviewStatusLabels[candidate.reviewStatus] }}
-              </UBadge>
-              <UBadge
-                v-if="candidate.hireOutcome !== 'none'"
-                :color="hireOutcomeColors[candidate.hireOutcome]"
-                variant="subtle"
+              <span v-if="candidate.screenedOut" class="herring-badge herring-badge-screened">
+                <UIcon name="i-lucide-lock" class="size-3" aria-hidden="true" />
+                Screened out
+              </span>
+              <span
+                v-else
+                class="herring-badge"
+                :class="reviewStatusPills[candidate.reviewStatus].tone"
               >
-                {{ hireOutcomeLabels[candidate.hireOutcome] }}
-              </UBadge>
-              <UBadge v-if="candidate.isResubmitted" color="neutral" variant="subtle">
+                <UIcon
+                  v-if="reviewStatusPills[candidate.reviewStatus].icon"
+                  :name="reviewStatusPills[candidate.reviewStatus].icon!"
+                  class="size-3"
+                  aria-hidden="true"
+                />
+                {{ reviewStatusPills[candidate.reviewStatus].label }}
+              </span>
+              <span
+                v-if="outcomePill(candidate) && !candidate.screenedOut"
+                class="herring-badge"
+                :class="outcomePill(candidate)!.tone"
+              >
+                <UIcon
+                  v-if="outcomePill(candidate)!.icon"
+                  :name="outcomePill(candidate)!.icon!"
+                  class="size-3"
+                  aria-hidden="true"
+                />
+                {{ outcomePill(candidate)!.label }}
+              </span>
+              <span v-if="candidate.isResubmitted" class="herring-badge herring-badge-resubmitted">
                 Resubmitted
-              </UBadge>
+              </span>
             </div>
           </td>
 
-          <td class="ctable__col ctable__col--actions border-b border-default px-2 py-4 text-right align-middle transition-colors first:pl-5 last:pr-5 group-hover:bg-muted">
+          <td class="ctable__col ctable__col--actions text-right">
             <div class="crow__actions inline-flex items-center gap-1">
               <template v-if="!readonly">
                 <UButton
                   icon="i-lucide-send"
                   color="neutral"
                   variant="ghost"
+                  size="sm"
+                  class="text-slate-ink"
                   :aria-label="sendLabel(candidate)"
                   :title="sendLabel(candidate)"
                   :disabled="contactability(candidate).kind !== 'contactable'"
@@ -322,16 +347,12 @@ function collapsedRuleCount(candidate: CandidateSummary): number {
                   icon="i-lucide-trash-2"
                   color="error"
                   variant="ghost"
+                  size="sm"
                   aria-label="Delete candidate"
                   title="Delete candidate"
                   @click.stop="emit('remove', candidate)"
                 />
               </template>
-              <UIcon
-                name="i-lucide-chevron-right"
-                class="crow__chevron size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-highlighted"
-                aria-hidden="true"
-              />
             </div>
           </td>
         </tr>
@@ -341,9 +362,9 @@ function collapsedRuleCount(candidate: CandidateSummary): number {
 
     <div
       v-if="showPagination"
-      class="flex items-center justify-between gap-3 border-t border-default px-5 py-3"
+      class="flex items-center justify-between gap-3 border-t border-line-subtle px-3.5 py-3"
     >
-      <p class="text-sm tabular-nums text-muted">{{ pageStart }}-{{ pageEnd }} of {{ total }}</p>
+      <p class="font-mono text-[13px] text-slate-ink tabular-nums">{{ pageStart }}-{{ pageEnd }} of {{ total }}</p>
       <UPagination
         :page="page"
         :items-per-page="pageSize"
@@ -355,7 +376,114 @@ function collapsedRuleCount(candidate: CandidateSummary): number {
 </template>
 
 <style scoped>
+.ctable__th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--color-line);
+  background: #f8fbfe;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-slate-ink);
+}
+
+.ctable {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.ctable__col {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-line-subtle);
+  vertical-align: middle;
+  transition: background-color 0.12s;
+}
+
 .crow:last-child .ctable__col {
   border-bottom: none;
+}
+
+.crow--screened > .ctable__col {
+  background: #fafcfe;
+}
+
+.crow:hover > .ctable__col {
+  background: #f6faff;
+}
+
+@media (max-width: 767px) {
+  .ctable,
+  .ctable tbody,
+  .ctable__col {
+    display: block;
+  }
+
+  .ctable__head {
+    display: none;
+  }
+
+  .crow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name status'
+      'cv actions'
+      'notes notes';
+    gap: 6px 10px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--color-line-subtle);
+  }
+
+  .crow:last-child {
+    border-bottom: none;
+  }
+
+  .crow > .ctable__col {
+    padding: 0;
+    border-bottom: none;
+    background: transparent;
+  }
+
+  .crow--screened,
+  .crow--screened:hover {
+    background: #fafcfe;
+  }
+
+  .crow:hover {
+    background: #f6faff;
+  }
+
+  .crow__name {
+    grid-area: name;
+    min-width: 0;
+  }
+
+  .crow__status {
+    grid-area: status;
+    align-self: start;
+    justify-self: end;
+  }
+
+  .crow__cv {
+    grid-area: cv;
+  }
+
+  .crow__received {
+    display: none;
+  }
+
+  .crow__notes-cell {
+    grid-area: notes;
+  }
+
+  .ctable__col--actions {
+    grid-area: actions;
+  }
 }
 </style>

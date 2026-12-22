@@ -72,42 +72,38 @@ function autogrow() {
   element.style.height = `${element.scrollHeight}px`
 }
 
-watch(notes, autogrow)
+watch(notes, autogrow, { flush: 'post' })
 onMounted(autogrow)
 </script>
 
 <template>
-  <section
-    class="rounded-xl border border-default bg-default p-5 shadow-sm"
-    aria-label="Notes"
-  >
-    <div class="mb-2 flex items-baseline justify-between gap-3">
+  <section class="herring-card p-4" aria-label="Notes">
+    <div class="mb-2 flex items-center justify-between gap-3">
       <div class="flex items-center gap-2">
-        <h2 class="text-xs font-semibold uppercase tracking-[0.06em] text-muted">Notes</h2>
+        <h2 class="herring-label">Notes</h2>
         <span
-          class="inline-flex items-center gap-1 text-muted"
+          class="inline-flex items-center gap-1"
           title="Press N to focus Notes. Press Escape to save and leave."
         >
-          <kbd
-            class="rounded border border-current/40 px-1.5 py-0.5 text-[0.65rem] font-semibold"
-            aria-hidden="true"
-          >N</kbd>
+          <kbd class="herring-kbd text-slate-ink" aria-hidden="true">N</kbd>
           <span class="sr-only">Press N to focus Notes. Press Escape to save and leave Notes.</span>
         </span>
       </div>
-      <p class="m-0 text-xs text-muted" aria-live="polite">
-        <span v-if="props.saveState === 'saving'">Saving…</span>
+      <p class="m-0 font-mono text-xs uppercase tracking-wider text-slate-ink" aria-live="polite">
+        <span v-if="props.readonly">Read-only</span>
+        <span v-else-if="props.saveState === 'saving'">Saving…</span>
         <span v-else-if="props.saveState === 'saved' && props.savedAt">
           Saved {{ formatClockTime(props.savedAt) }}
         </span>
         <button
           v-else-if="props.saveState === 'error'"
           type="button"
-          class="font-medium text-error underline underline-offset-2"
+          class="font-medium normal-case text-error underline underline-offset-2"
           @click="emit('save')"
         >
           Not saved - click to retry
         </button>
+        <span v-else>Auto-saves</span>
       </p>
     </div>
     <textarea
@@ -115,10 +111,10 @@ onMounted(autogrow)
       v-model="notes"
       :readonly="props.readonly"
       :maxlength="notesMaxLength"
-      rows="2"
-      placeholder="Add notes about this candidate…"
+      rows="3"
+      placeholder="What stood out? Alt+1 to 5 inserts a phrase."
       aria-label="Candidate notes"
-      class="max-h-48 w-full resize-none overflow-y-auto rounded-xl border border-default bg-default px-3 py-2 text-sm text-highlighted placeholder:text-muted focus:border-primary focus:outline-none"
+      class="max-h-48 min-h-[120px] w-full resize-none overflow-y-auto rounded-[9px] border border-[#c3d1e2] bg-white px-3 py-2 text-[14.5px] leading-relaxed text-ink placeholder:text-slate-ink/70 focus:border-cobalt focus:outline-none read-only:bg-surface-subtle"
     />
     <!-- Phrase chips (NotePhraseChips) sit below the textarea, inside the card. -->
     <div v-if="$slots.default" class="mt-3">

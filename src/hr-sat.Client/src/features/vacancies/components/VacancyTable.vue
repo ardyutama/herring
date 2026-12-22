@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import StatusBadge from './StatusBadge.vue'
-import type { VacancySummary } from '../api'
+import type { VacancyReviewCounts, VacancySummary } from '../api'
 import type { SortDirection, VacancySortKey } from '../useVacancies'
-import { formatDate, progressPercent, reviewCountsText } from '../format'
-import { hiringProgressText, isFilled } from '../hiring'
+import { formatDate, progressPercent } from '../format'
+import { hiringShortage, isFilled } from '../hiring'
 
 const props = defineProps<{
   rows: VacancySummary[]
@@ -18,7 +18,31 @@ const emit = defineEmits<{
 }>()
 
 // Column proportions applied via <colgroup> so the semantic table keeps a fixed layout.
-const columnWidths = ['24%', '10%', '34%', '14%', '12%', '5rem']
+const columnWidths = ['28%', '32%', '18%', '12%', '10rem']
+
+const headCell =
+  'sticky top-0 z-10 whitespace-nowrap border-b border-line bg-surface-subtle px-3.5 py-2.5 text-left font-mono text-xs font-semibold uppercase tracking-[0.06em] text-slate-ink'
+const sortButton =
+  'inline-flex cursor-pointer items-center gap-1.5 uppercase tracking-[0.06em] transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt'
+const baseCell = 'border-b border-line-subtle px-3.5 py-3 align-middle max-md:border-b-0 max-md:px-0'
+const dataCell = `${baseCell} max-md:flex max-md:items-center max-md:justify-between max-md:gap-3 max-md:py-1.5 max-md:before:flex-none max-md:before:font-mono max-md:before:text-[11px] max-md:before:font-medium max-md:before:uppercase max-md:before:tracking-[0.08em] max-md:before:text-slate-ink max-md:before:content-[attr(data-label)]`
+
+function reviewCountParts(counts: VacancyReviewCounts): { count: number; label: string }[] {
+  const parts: { count: number; label: string }[] = []
+  if (counts.new > 0) {
+    parts.push({ count: counts.new, label: 'new' })
+  }
+  if (counts.flagged > 0) {
+    parts.push({ count: counts.flagged, label: 'flagged' })
+  }
+  if (counts.shortlisted > 0) {
+    parts.push({ count: counts.shortlisted, label: 'shortlisted' })
+  }
+  if (counts.rejected > 0) {
+    parts.push({ count: counts.rejected, label: 'rejected' })
+  }
+  return parts
+}
 
 function ariaSort(key: VacancySortKey): 'ascending' | 'descending' | 'none' {
   if (props.sortKey !== key) {
@@ -37,93 +61,96 @@ function sortIcon(key: VacancySortKey): string {
 
 <template>
   <div class="overflow-x-auto">
-    <table class="vtable w-full min-w-[52rem] table-fixed border-collapse">
-      <colgroup>
+    <table class="vtable w-full table-fixed border-separate border-spacing-0 max-md:block md:min-w-[56rem]">
+      <colgroup class="max-md:hidden">
         <col v-for="width in columnWidths" :key="width" :style="{ width }" />
       </colgroup>
-      <thead class="vtable__head">
+      <thead class="max-md:hidden">
         <tr>
-          <th scope="col" :aria-sort="ariaSort('title')" class="vtable__col vtable__col--role border-b border-default px-2 pb-3 pt-4 text-left text-xs font-semibold uppercase tracking-[0.06em] text-muted first:pl-5 last:pr-5">
-            <button type="button" class="vtable__sort inline-flex cursor-pointer items-center gap-1 uppercase tracking-[0.06em] transition-colors hover:text-highlighted" @click="emit('sort', 'title')">
+          <th scope="col" :aria-sort="ariaSort('title')" :class="headCell">
+            <button type="button" :class="sortButton" @click="emit('sort', 'title')">
               Vacancy
-              <UIcon :name="sortIcon('title')" class="size-3.5 shrink-0" />
+              <UIcon :name="sortIcon('title')" class="size-3.5 shrink-0" aria-hidden="true" />
             </button>
           </th>
-          <th scope="col" class="vtable__col vtable__col--status border-b border-default px-2 pb-3 pt-4 text-left text-xs font-semibold uppercase tracking-[0.06em] text-muted first:pl-5 last:pr-5">Status</th>
-          <th scope="col" :aria-sort="ariaSort('progress')" class="vtable__col vtable__col--progress border-b border-default px-2 pb-3 pt-4 text-left text-xs font-semibold uppercase tracking-[0.06em] text-muted first:pl-5 last:pr-5">
-            <button type="button" class="vtable__sort inline-flex cursor-pointer items-center gap-1 uppercase tracking-[0.06em] transition-colors hover:text-highlighted" @click="emit('sort', 'progress')">
+          <th scope="col" :aria-sort="ariaSort('progress')" :class="headCell">
+            <button type="button" :class="sortButton" @click="emit('sort', 'progress')">
               Progress
-              <UIcon :name="sortIcon('progress')" class="size-3.5 shrink-0" />
+              <UIcon :name="sortIcon('progress')" class="size-3.5 shrink-0" aria-hidden="true" />
             </button>
           </th>
-          <th scope="col" class="vtable__col vtable__col--hiring border-b border-default px-2 pb-3 pt-4 text-left text-xs font-semibold uppercase tracking-[0.06em] text-muted first:pl-5 last:pr-5">Hiring</th>
-          <th scope="col" :aria-sort="ariaSort('opened')" class="vtable__col vtable__col--date border-b border-default px-2 pb-3 pt-4 text-left text-xs font-semibold uppercase tracking-[0.06em] text-muted first:pl-5 last:pr-5">
-            <button type="button" class="vtable__sort inline-flex cursor-pointer items-center gap-1 uppercase tracking-[0.06em] transition-colors hover:text-highlighted" @click="emit('sort', 'opened')">
+          <th scope="col" :class="headCell">Hiring</th>
+          <th scope="col" :aria-sort="ariaSort('opened')" :class="headCell">
+            <button type="button" :class="sortButton" @click="emit('sort', 'opened')">
               Opened
-              <UIcon :name="sortIcon('opened')" class="size-3.5 shrink-0" />
+              <UIcon :name="sortIcon('opened')" class="size-3.5 shrink-0" aria-hidden="true" />
             </button>
           </th>
-          <th scope="col" class="vtable__col vtable__col--actions border-b border-default px-2 pb-3 pt-4 text-left text-xs font-semibold uppercase tracking-[0.06em] text-muted first:pl-5 last:pr-5"><span class="sr-only">Actions</span></th>
+          <th scope="col" :class="headCell"><span class="sr-only">Actions</span></th>
         </tr>
       </thead>
 
-      <tbody>
-        <tr v-for="row in rows" :key="row.id" class="vrow group">
-          <td class="vtable__col vtable__col--role border-b border-default px-2 py-4 align-middle transition-colors first:pl-5 last:pr-5 group-hover:bg-muted">
+      <tbody class="max-md:block">
+        <tr
+          v-for="row in rows"
+          :key="row.id"
+          class="vrow transition-colors hover:bg-[#f6faff] max-md:block max-md:border-b max-md:border-line-subtle max-md:p-3.5 max-md:last:border-b-0 [&:last-child>td]:border-b-0"
+        >
+          <td :class="[baseCell, 'max-md:block max-md:pt-0 max-md:pb-1.5']">
             <RouterLink
-              class="vrow__title vrow__title--link block truncate text-base font-semibold text-highlighted no-underline hover:text-primary hover:underline"
+              class="vrow__title vrow__title--link block truncate font-display text-base font-semibold text-ink no-underline hover:text-cobalt"
               :to="{ name: 'vacancy-detail', params: { id: row.id } }"
             >
               {{ row.title }}
             </RouterLink>
+            <div class="mt-1.5">
+              <StatusBadge :status="row.status" />
+            </div>
           </td>
 
-          <td class="vtable__col vtable__col--status border-b border-default px-2 py-4 align-middle transition-colors first:pl-5 last:pr-5 group-hover:bg-muted">
-            <StatusBadge :status="row.status" />
-          </td>
-
-          <td class="vtable__col vtable__col--progress border-b border-default px-2 py-4 align-middle transition-colors first:pl-5 last:pr-5 group-hover:bg-muted">
-            <div class="flex flex-col gap-1.5">
-              <div class="vrow__progress flex items-center gap-3">
-                <div class="vrow__progress-track h-1.5 min-w-14 flex-1 overflow-hidden rounded-full bg-muted">
+          <td :class="dataCell" data-label="Progress">
+            <div class="flex min-w-0 flex-col gap-1 max-md:flex-1">
+              <div class="vrow__progress flex items-center gap-2.5">
+                <div class="h-2 min-w-14 flex-1 overflow-hidden rounded-full bg-track">
                   <div
-                    class="vrow__progress-bar h-full rounded-full bg-primary"
+                    class="h-full rounded-full bg-cobalt transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
                     :style="{ width: `${progressPercent(row.progress)}%` }"
                   />
                 </div>
-                <span class="vrow__progress-text whitespace-nowrap text-sm font-medium tabular-nums text-muted">
-                  {{ row.progress.processedCandidates }}/{{ row.progress.totalCandidates }}
+                <span class="whitespace-nowrap text-right font-mono text-[12.5px] tabular-nums text-slate-ink">
+                  <strong class="font-semibold text-ink">{{ row.progress.processedCandidates }}</strong>/{{ row.progress.totalCandidates }}
                 </span>
               </div>
               <div
-                v-if="reviewCountsText(row.reviewCounts)"
-                class="vrow__review-counts text-xs tabular-nums text-muted"
+                v-if="reviewCountParts(row.reviewCounts).length > 0"
+                class="vrow__review-counts text-[12.5px] text-slate-ink"
               >
-                {{ reviewCountsText(row.reviewCounts) }}
+                <template v-for="(part, index) in reviewCountParts(row.reviewCounts)" :key="part.label">
+                  <template v-if="index > 0"> · </template><strong class="font-mono font-semibold text-ink tabular-nums">{{ part.count }}</strong> {{ part.label }}
+                </template>
               </div>
             </div>
           </td>
 
-          <td class="vtable__col vtable__col--hiring border-b border-default px-2 py-4 align-middle transition-colors first:pl-5 last:pr-5 group-hover:bg-muted">
-            <div v-if="row.hiring" class="flex flex-col gap-1.5">
-              <span class="vrow__hiring whitespace-nowrap text-sm tabular-nums text-muted">{{ hiringProgressText(row.hiring) }}</span>
-              <div>
-                <UBadge v-if="isFilled(row.hiring)" color="success" variant="subtle">
-                  Filled
-                </UBadge>
-              </div>
+          <td :class="dataCell" data-label="Hiring">
+            <div v-if="row.hiring" class="vrow__hiring flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[14px] text-ink">
+              <span>
+                <span class="font-mono tabular-nums"><strong class="font-semibold text-ink">{{ row.hiring.activeHires }}</strong>/{{ row.hiring.neededHires }}</span> hired
+              </span>
+              <span v-if="isFilled(row.hiring)" class="herring-badge herring-badge-filled">
+                <UIcon name="i-lucide-check" class="size-3" aria-hidden="true" />Filled
+              </span>
+              <span v-else class="text-[12.5px] text-slate-ink tabular-nums">· <strong class="font-mono font-semibold text-ink">{{ hiringShortage(row.hiring) }}</strong> to go</span>
             </div>
-            <span v-else class="vrow__hiring vrow__hiring--none text-sm text-muted">—</span>
+            <span v-else class="vrow__hiring vrow__hiring--none text-sm text-slate-ink">—</span>
           </td>
 
-          <td class="vtable__col vtable__col--date border-b border-default px-2 py-4 align-middle transition-colors first:pl-5 last:pr-5 group-hover:bg-muted">
-            <span class="vrow__date whitespace-nowrap text-sm text-muted">{{ formatDate(row.openedOn) }}</span>
+          <td :class="dataCell" data-label="Opened">
+            <span class="whitespace-nowrap text-[12.5px] text-slate-ink">{{ formatDate(row.openedOn) }}</span>
           </td>
 
-          <td class="vtable__col vtable__col--actions border-b border-default px-2 py-4 text-right align-middle transition-colors first:pl-5 last:pr-5 group-hover:bg-muted">
-            <div
-              class="vrow__actions flex justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
-            >
+          <td :class="[baseCell, 'max-md:flex max-md:justify-start max-md:pt-1.5 max-md:pb-0']">
+            <div class="vrow__actions flex justify-end gap-1 max-md:justify-start">
               <UButton
                 v-if="row.status === 'open'"
                 icon="i-lucide-pencil"
@@ -131,18 +158,20 @@ function sortIcon(key: VacancySortKey): string {
                 variant="ghost"
                 size="sm"
                 aria-label="Edit vacancy"
-                title="Edit vacancy"
                 @click="emit('edit', row)"
-              />
+              >
+                Edit
+              </UButton>
               <UButton
                 icon="i-lucide-trash-2"
                 color="error"
                 variant="ghost"
                 size="sm"
                 aria-label="Purge vacancy"
-                title="Purge vacancy"
                 @click="emit('remove', row)"
-              />
+              >
+                Purge
+              </UButton>
             </div>
           </td>
         </tr>
@@ -150,16 +179,3 @@ function sortIcon(key: VacancySortKey): string {
     </table>
   </div>
 </template>
-
-<style scoped>
-.vrow:last-child .vtable__col {
-  border-bottom: none;
-}
-
-@media (hover: none) {
-  .vrow__actions {
-    opacity: 1;
-  }
-}
-</style>
-

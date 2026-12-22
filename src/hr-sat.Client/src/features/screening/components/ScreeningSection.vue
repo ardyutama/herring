@@ -27,70 +27,74 @@ const emit = defineEmits<{
 // vacancy keeps it enabled: the dialog opens read-only.
 const canEdit = computed(() => props.hasHeaderSnapshot)
 
-const summaryLine = computed(() => {
+const summary = computed<{ count: number | null; clause: string }>(() => {
   if (!props.hasHeaderSnapshot) {
-    return 'Import form responses to set up screening rules.'
+    return { count: null, clause: 'Import form responses to set up screening rules.' }
   }
   if (props.ruleCount === 0) {
-    return 'No screening rules.'
+    return { count: null, clause: 'No screening rules.' }
   }
-  const rulesClause = props.ruleCount === 1 ? '1 rule' : `${props.ruleCount} rules`
-  // The count clause counts the viewed round and names it; it drops when no
-  // round is selected, and never reuses the editor's "in the active round".
+  const noun = props.ruleCount === 1 ? 'rule' : 'rules'
   if (props.roundName === null || props.screenedOutCount === null) {
-    return rulesClause
+    return { count: props.ruleCount, clause: noun }
   }
-  return `${rulesClause} · ${props.screenedOutCount} screened out in ${props.roundName}`
+  return {
+    count: props.ruleCount,
+    clause: `${noun} · ${props.screenedOutCount} screened out in ${props.roundName}`,
+  }
 })
 </script>
 
 <template>
   <section
-    class="overflow-hidden rounded-xl border border-default bg-default shadow-sm"
+    class="herring-card flex min-w-0 flex-col gap-2 p-4 transition-colors duration-150 hover:border-[#b8cae0]"
     aria-label="Screening"
   >
-    <div class="flex items-center justify-between gap-3 border-b border-default px-5 py-3">
-      <h2 class="text-xs font-semibold uppercase tracking-[0.06em] text-muted">
-        Screening
-      </h2>
+    <div class="flex items-center justify-between gap-2">
+      <h2 class="herring-label whitespace-nowrap">Screening rules</h2>
       <UButton
         v-if="props.state === 'ready' || props.state === 'empty'"
-        color="primary"
-        variant="subtle"
-        size="sm"
-        icon="i-lucide-filter"
+        color="neutral"
+        variant="ghost"
+        size="xs"
+        icon="i-lucide-sliders-horizontal"
+        class="-my-1 -mr-1.5 shrink-0"
         :disabled="!canEdit"
+        title="Screening rules"
         @click="emit('edit')"
       >
-        Screening rules
+        <span class="sr-only">Screening rules</span>
       </UButton>
     </div>
 
     <div
       v-if="props.state === 'loading'"
-      class="flex flex-col gap-3 px-5 py-4"
+      class="herring-skeleton-delayed flex flex-col gap-2"
       aria-busy="true"
       aria-label="Loading screening rules"
     >
       <USkeleton class="h-4 w-2/3" />
     </div>
 
-    <div v-else-if="props.state === 'error'" class="px-5 py-4">
-      <UAlert
-        color="error"
-        variant="subtle"
-        icon="i-lucide-triangle-alert"
-        title="Couldn't load the screening rules"
-        :description="props.loadError ?? undefined"
-        role="alert"
-        :actions="[
-          { label: 'Retry', color: 'error', variant: 'outline', onClick: () => emit('retry') },
-        ]"
-      />
-    </div>
+    <UAlert
+      v-else-if="props.state === 'error'"
+      class="shrink-0"
+      color="error"
+      variant="subtle"
+      icon="i-lucide-triangle-alert"
+      title="Couldn't load the screening rules"
+      :description="props.loadError ?? undefined"
+      role="alert"
+      :actions="[
+        { label: 'Retry', color: 'error', variant: 'outline', onClick: () => emit('retry') },
+      ]"
+    />
 
-    <p v-else class="px-5 py-4 text-sm text-muted">
-      {{ summaryLine }}
+    <p v-else-if="summary.count === null" class="text-[13px] text-slate-ink">
+      {{ summary.clause }}
     </p>
+    <div v-else class="flex flex-wrap items-baseline gap-2 font-display text-[22px] leading-[1.1] font-bold text-ink">
+      <span class="font-mono">{{ summary.count }}</span>{{ ' ' }}<small class="font-sans text-[13px] font-normal text-slate-ink">{{ summary.clause }}</small>
+    </div>
   </section>
 </template>

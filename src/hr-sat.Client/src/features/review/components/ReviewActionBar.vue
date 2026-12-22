@@ -8,28 +8,27 @@ interface Decision {
   status: Exclude<CandidateReviewStatus, 'new'>
   label: string
   shortcut: string
-  color: 'success' | 'warning' | 'error'
+  icon: string
+  tone: 'sl' | 'fl' | 'rj'
 }
 
 // Glossary verbs (ADR-0008 #11); the current status renders filled, the rest outline.
 const decisions: Decision[] = [
-  { status: 'shortlisted', label: 'Shortlist', shortcut: 'S', color: 'success' },
-  { status: 'flagged', label: 'Flag', shortcut: 'F', color: 'warning' },
-  { status: 'rejected', label: 'Reject', shortcut: 'R', color: 'error' },
+  { status: 'shortlisted', label: 'Shortlist', shortcut: 'S', icon: 'i-lucide-check', tone: 'sl' },
+  { status: 'flagged', label: 'Flag', shortcut: 'F', icon: 'i-lucide-flag', tone: 'fl' },
+  { status: 'rejected', label: 'Reject', shortcut: 'R', icon: 'i-lucide-x', tone: 'rj' },
 ]
 
 interface Outcome {
   outcome: Exclude<CandidateHireOutcome, 'none'>
   label: string
   shortcut: string
-  color: 'success' | 'error' | 'neutral'
-  icon: string
 }
 
 const outcomes: Outcome[] = [
-  { outcome: 'hired', label: 'Mark Hired', shortcut: 'H', color: 'success', icon: 'i-lucide-badge-check' },
-  { outcome: 'runaway', label: 'Mark Runaway', shortcut: 'U', color: 'error', icon: 'i-lucide-log-out' },
-  { outcome: 'declined', label: 'Mark Declined', shortcut: 'D', color: 'neutral', icon: 'i-lucide-circle-x' },
+  { outcome: 'hired', label: 'Mark Hired', shortcut: 'H' },
+  { outcome: 'runaway', label: 'Mark Runaway', shortcut: 'U' },
+  { outcome: 'declined', label: 'Mark Declined', shortcut: 'D' },
 ]
 
 const props = withDefaults(
@@ -45,8 +44,9 @@ const props = withDefaults(
     error?: string | null
     outcomeBusy?: boolean
     outcomeError?: string | null
+    editingMode?: boolean
   }>(),
-  { busy: false, error: null, outcomeBusy: false, outcomeError: null },
+  { busy: false, error: null, outcomeBusy: false, outcomeError: null, editingMode: false },
 )
 
 const emit = defineEmits<{
@@ -71,39 +71,18 @@ function outcomeDisabled(outcome: Exclude<CandidateHireOutcome, 'none'>): boolea
 }
 
 const currentOutcome = computed(() => outcomes.find((outcome) => outcome.outcome === props.hireOutcome) ?? null)
-const outcomeTriggerLabel = computed(() => currentOutcome.value?.label.replace('Mark ', '') ?? 'Set outcome')
-const outcomeTriggerAriaLabel = computed(() =>
-  currentOutcome.value ? `Hire outcome: ${outcomeTriggerLabel.value}` : 'Set hire outcome',
-)
-// Dashed circle reads as "empty slot" when no outcome is recorded yet.
-const outcomeTriggerIcon = computed(() => currentOutcome.value?.icon ?? 'i-lucide-circle-dashed')
-
-const outcomeTriggerClass = computed(() => {
-  if (props.hireOutcome === 'hired') {
-    return 'border-success/30 bg-success/10 text-success hover:bg-success/15'
-  }
-  if (props.hireOutcome === 'runaway') {
-    return 'border-error/30 bg-error/10 text-error hover:bg-error/15'
-  }
-  if (props.hireOutcome === 'declined') {
-    return 'border-default bg-muted text-highlighted hover:bg-muted/80'
-  }
-  return 'border-dashed'
-})
+const outcomeDisplayName = computed(() => currentOutcome.value?.label.replace('Mark ', '') ?? 'Bench')
+const outcomeTriggerAriaLabel = computed(() => `Hire outcome: ${outcomeDisplayName.value}`)
 
 const outcomeItems = computed<DropdownMenuItem[][]>(() => [
   outcomes.map((outcome) => ({
     label: outcome.label,
-    icon: outcome.icon,
-    color: outcome.color,
     kbds: [`⇧${outcome.shortcut}`],
     disabled: outcomeDisabled(outcome.outcome),
     onSelect: () => emit('setOutcome', outcome.outcome),
   })),
-  [{ type: 'separator' }],
   [{
     label: 'Clear outcome',
-    icon: 'i-lucide-eraser',
     disabled: props.hireOutcome === 'none' || !props.canSetOutcome || props.busy || props.outcomeBusy,
     onSelect: () => emit('setOutcome', 'none'),
   }],
@@ -112,12 +91,12 @@ const outcomeItems = computed<DropdownMenuItem[][]>(() => [
 
 <template>
   <div
-    class="flex shrink-0 flex-col gap-2 rounded-xl border border-default bg-default px-4 py-3 shadow-lg"
+    class="relative z-10 flex shrink-0 flex-col gap-2 border-t border-line bg-white px-2.5 py-2 shadow-[0_-6px_20px_-12px_rgba(12,35,64,0.25)] md:px-4 md:py-2.5"
     aria-label="Review actions"
   >
     <p
       v-if="error"
-      class="m-0 flex w-full items-center gap-2 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm text-error"
+      class="m-0 flex w-full items-center gap-2 rounded-lg border border-error/30 bg-error-soft px-3 py-2 text-sm text-error-fg"
       role="alert"
     >
       <UIcon name="i-lucide-triangle-alert" class="size-4 shrink-0" aria-hidden="true" />
@@ -125,116 +104,127 @@ const outcomeItems = computed<DropdownMenuItem[][]>(() => [
     </p>
     <p
       v-if="outcomeError"
-      class="m-0 flex w-full items-center gap-2 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm text-error"
+      class="m-0 flex w-full items-center gap-2 rounded-lg border border-error/30 bg-error-soft px-3 py-2 text-sm text-error-fg"
       role="alert"
     >
       <UIcon name="i-lucide-triangle-alert" class="size-4 shrink-0" aria-hidden="true" />
       {{ outcomeError }}
     </p>
-    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <div class="flex flex-wrap items-center justify-between gap-2 md:flex-nowrap md:gap-2.5">
       <UButton
         color="neutral"
         variant="outline"
-        class="min-h-10"
-        icon="i-lucide-arrow-left"
+        class="h-11 min-w-11 shrink-0 justify-center rounded-[10px] bg-white px-2.5 md:px-3.5"
+        icon="i-lucide-chevron-left"
         :disabled="!canPrev || busy"
+        aria-label="Previous candidate"
         aria-keyshortcuts="ArrowLeft"
         @click="emit('prev')"
       >
-        Prev
-        <kbd
-          class="ml-1 rounded border border-current/40 px-1.5 py-0.5 text-[0.65rem] font-semibold"
-          aria-hidden="true"
-        >←</kbd>
+        <span class="hidden md:inline">Prev</span>
+        <kbd class="herring-kbd hidden md:inline-flex" aria-hidden="true">←</kbd>
       </UButton>
 
-      <div class="flex flex-wrap items-center gap-3">
+      <div
+        v-if="(!isRoundClosed && !vacancyClosed) || (!vacancyClosed && reviewStatus === 'shortlisted')"
+        class="order-first flex w-full flex-wrap items-center gap-2 md:order-none md:w-auto md:flex-nowrap"
+      >
         <div
           v-if="!isRoundClosed && !vacancyClosed"
-          class="flex items-center gap-1 rounded-xl bg-muted/40 p-1"
+          class="flex w-full items-center gap-2 md:w-auto"
           role="group"
           aria-label="Review decision"
         >
-          <UButton
+          <button
             v-for="decision in decisions"
             :key="decision.status"
-            :color="decision.color"
-            :variant="reviewStatus === decision.status ? 'solid' : 'outline'"
-            class="min-h-10"
+            type="button"
+            class="herring-dec flex-1 px-2 md:flex-initial md:px-4"
+            :class="`herring-dec-${decision.tone}`"
             :disabled="busy"
             :aria-pressed="reviewStatus === decision.status"
             :aria-keyshortcuts="decision.shortcut"
             @click="emit('decide', decision.status)"
           >
-            {{ decision.label }}
-            <kbd
-              class="ml-1 rounded border border-current/40 px-1.5 py-0.5 text-[0.65rem] font-semibold"
-              aria-hidden="true"
-            >{{ decision.shortcut }}</kbd>
-          </UButton>
+            <UIcon :name="decision.icon" class="size-4 shrink-0" aria-hidden="true" />
+            <span>{{ decision.label }}</span>
+            <kbd class="herring-kbd hidden md:inline-flex" aria-hidden="true">{{ decision.shortcut }}</kbd>
+          </button>
         </div>
 
         <div
-          v-if="reviewStatus === 'shortlisted' && !vacancyClosed"
-          class="flex flex-wrap items-center gap-2"
+          v-if="!vacancyClosed && reviewStatus === 'shortlisted'"
+          class="flex items-center"
           role="group"
           aria-label="Hire outcomes"
         >
-          <UDropdownMenu :items="outcomeItems" :ui="{ item: 'min-h-10' }">
+          <UDropdownMenu
+            :items="outcomeItems"
+            :content="{ side: 'top', align: 'start', sideOffset: 8 }"
+            :ui="{
+              content: 'min-w-60 rounded-[12px] border border-line bg-white p-1.5 shadow-[0_14px_40px_-10px_rgba(12,35,64,0.35)] ring-0 divide-line-subtle',
+              group: 'p-0',
+              item: 'min-h-10 rounded-lg px-3 py-2.5 text-sm font-medium text-ink data-highlighted:bg-[#f1f6fb]',
+              itemTrailingKbds: 'inline-flex items-center gap-0.5 shrink-0 ms-auto',
+            }"
+          >
             <UButton
               color="neutral"
               variant="outline"
-              class="min-h-10 min-w-48 justify-between"
-              :class="outcomeTriggerClass"
-              :icon="outcomeTriggerIcon"
-              trailing-icon="i-lucide-chevron-down"
+              class="h-11 justify-between rounded-[10px] border-line bg-white px-4 font-semibold text-ink hover:border-[#b9c9dc] hover:bg-[#f8fbfe]"
+              trailing-icon="i-lucide-chevron-up"
               :loading="outcomeBusy"
               :disabled="!canSetOutcome || busy"
               :aria-label="outcomeTriggerAriaLabel"
               title="Hire outcome options"
             >
-              <span v-if="currentOutcome" class="flex items-baseline gap-1.5">
-                <span class="text-xs font-normal opacity-70">Outcome</span>
-                <span class="font-semibold">{{ outcomeTriggerLabel }}</span>
-              </span>
-              <span v-else>{{ outcomeTriggerLabel }}</span>
+              <span>Hire outcome: {{ outcomeDisplayName }}</span>
             </UButton>
           </UDropdownMenu>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <UButton
-          color="primary"
-          variant="solid"
-          class="min-h-10"
-          trailing-icon="i-lucide-arrow-right"
-          :disabled="!canNext || busy"
-          aria-keyshortcuts="ArrowRight"
-          @click="emit('next')"
+      <div class="flex shrink-0 items-center gap-2">
+        <span
+          class="hidden h-8 items-center gap-2 whitespace-nowrap rounded-full px-3 font-mono text-xs xl:inline-flex"
+          :class="editingMode ? 'bg-[#fdecc4] text-[#6a3a00]' : 'bg-sidebar text-spring'"
+          role="status"
+          data-testid="review-mode-indicator"
         >
-          Next
-          <kbd
-            class="ml-1 rounded border border-current/40 px-1.5 py-0.5 text-[0.65rem] font-semibold"
+          <span
+            class="size-2 rounded-full"
+            :class="editingMode ? 'bg-[#b45309]' : 'bg-spring'"
             aria-hidden="true"
-          >→</kbd>
-        </UButton>
+          />
+          {{ editingMode ? 'Editing Mode · shortcuts paused' : 'Triage Mode · keys armed' }}
+        </span>
 
         <UButton
           color="neutral"
           variant="outline"
-          class="min-h-10"
+          class="h-11 min-w-11 shrink-0 justify-center rounded-[10px] bg-white px-2.5 md:px-3.5"
           icon="i-lucide-keyboard"
           aria-label="Keyboard shortcuts"
           aria-keyshortcuts="?"
           title="Open keyboard shortcuts (?)"
           @click="emit('help')"
         >
-          Shortcuts
-          <kbd
-            class="ml-1 rounded border border-current/40 px-1.5 py-0.5 text-[0.65rem] font-semibold"
-            aria-hidden="true"
-          >?</kbd>
+          <span class="hidden md:inline">Shortcuts</span>
+          <kbd class="herring-kbd hidden md:inline-flex" aria-hidden="true">?</kbd>
+        </UButton>
+
+        <UButton
+          color="neutral"
+          variant="outline"
+          class="h-11 min-w-11 shrink-0 justify-center rounded-[10px] bg-white px-2.5 hover:bg-primary/10 md:px-3.5"
+          trailing-icon="i-lucide-chevron-right"
+          :disabled="!canNext || busy"
+          aria-label="Next candidate"
+          aria-keyshortcuts="ArrowRight"
+          @click="emit('next')"
+        >
+          <span class="hidden md:inline">Next</span>
+          <kbd class="herring-kbd hidden md:inline-flex" aria-hidden="true">→</kbd>
         </UButton>
       </div>
     </div>

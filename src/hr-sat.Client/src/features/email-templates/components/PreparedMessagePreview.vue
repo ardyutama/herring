@@ -60,6 +60,7 @@ const props = defineProps<{
 
       <UAlert
         v-if="props.error"
+        class="shrink-0"
         color="error"
         variant="subtle"
         icon="i-lucide-triangle-alert"

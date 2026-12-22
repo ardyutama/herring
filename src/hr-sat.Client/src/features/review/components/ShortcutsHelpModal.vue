@@ -2,29 +2,32 @@
 interface ShortcutRow {
   key: string
   action: string
-  context: string
+  note?: string
   group?: string
 }
 
-const shortcutRows: ShortcutRow[] = [
-  { key: '←', action: 'Previous candidate', context: 'Triage mode' },
-  { key: '→', action: 'Next candidate', context: 'Triage mode' },
-  { key: 'Shift+← / Shift+→', action: 'Previous/next CV page', context: 'Review workspace' },
-  { key: 'S', action: 'Shortlist candidate', context: 'Triage mode' },
-  { key: 'F', action: 'Flag candidate', context: 'Triage mode' },
-  { key: 'R', action: 'Reject candidate', context: 'Triage mode' },
-  { key: 'Shift+H', action: 'Mark Hired', context: 'Triage mode', group: 'Hire outcomes' },
-  { key: 'Shift+U', action: 'Mark Runaway', context: 'Triage mode' },
-  { key: 'Shift+D', action: 'Mark Declined', context: 'Triage mode' },
-  { key: '1-9', action: 'Toggle requirement by position', context: 'Triage mode' },
-  { key: 'E', action: 'Edit candidate details', context: 'Triage mode' },
-  { key: 'O', action: 'Open/close source email', context: 'Triage mode' },
-  { key: 'C', action: 'Open CV link in a new tab', context: 'Triage mode, form candidates' },
-  { key: 'N', action: 'Focus Notes', context: 'Triage mode' },
-  { key: 'N', action: 'Leave Notes and save', context: 'Editing mode, Notes focused' },
-  { key: 'Alt+1-9', action: 'Insert the note phrase with that chip number', context: 'Editing mode, Notes focused' },
-  { key: 'Esc', action: 'Leave editing and save Notes', context: 'Editing mode' },
-  { key: '?', action: 'Open shortcuts help', context: 'Triage mode' },
+const triageRows: ShortcutRow[] = [
+  { key: '←', action: 'Previous candidate' },
+  { key: '→', action: 'Next candidate' },
+  { key: 'Shift+← / Shift+→', action: 'Previous/next CV page', note: 'Review workspace' },
+  { key: 'S', action: 'Shortlist candidate' },
+  { key: 'F', action: 'Flag candidate' },
+  { key: 'R', action: 'Reject candidate' },
+  { key: 'Shift+H', action: 'Mark Hired', group: 'Hire outcomes' },
+  { key: 'Shift+U', action: 'Mark Runaway' },
+  { key: 'Shift+D', action: 'Mark Declined' },
+  { key: '1-9', action: 'Toggle requirement by position' },
+  { key: 'E', action: 'Edit candidate details' },
+  { key: 'O', action: 'Open/close source email' },
+  { key: 'C', action: 'Open CV link in a new tab', note: 'Triage mode, form candidates' },
+  { key: 'N', action: 'Focus Notes' },
+  { key: '?', action: 'Open shortcuts help' },
+]
+
+const editingRows: ShortcutRow[] = [
+  { key: 'N', action: 'Leave Notes and save', note: 'Notes focused' },
+  { key: 'Alt+1-9', action: 'Insert the note phrase with that chip number', note: 'Notes focused' },
+  { key: 'Esc', action: 'Leave editing and save Notes' },
 ]
 
 const props = defineProps<{
@@ -41,44 +44,57 @@ const emit = defineEmits<{
     :open="props.open"
     title="Keyboard shortcuts"
     description="Keep candidate review moving without leaving the keyboard."
-    :ui="{ content: 'sm:max-w-2xl' }"
+    scrollable
+    :ui="{ content: 'sm:max-w-3xl' }"
     @update:open="(value) => { if (!value) emit('close') }"
   >
     <template #body>
       <div class="flex flex-col gap-4">
-        <p class="m-0 text-sm leading-6 text-muted">
+        <p class="m-0 text-sm leading-6 text-slate-ink">
           Triage mode arms navigation and decision shortcuts. Editing mode keeps Notes and Escape
           available while text fields have focus.
         </p>
-        <div class="overflow-x-auto rounded-xl border border-default">
-          <table class="w-full min-w-[32rem] text-left text-sm">
-            <caption class="sr-only">Review workspace keyboard shortcuts</caption>
-            <thead class="border-b border-default bg-muted/40 text-xs uppercase tracking-[0.06em] text-muted">
-              <tr>
-                <th scope="col" class="px-4 py-3 font-semibold">Key</th>
-                <th scope="col" class="px-4 py-3 font-semibold">Action</th>
-                <th scope="col" class="px-4 py-3 font-semibold">Context</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-default">
-              <template v-for="shortcut in shortcutRows" :key="`${shortcut.key}-${shortcut.action}`">
-                <tr v-if="shortcut.group" class="border-b border-default bg-muted/30">
-                  <th colspan="3" scope="colgroup" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-[0.06em] text-muted">
-                    {{ shortcut.group }}
-                  </th>
-                </tr>
-                <tr>
-                  <th scope="row" class="whitespace-nowrap px-4 py-3 font-medium text-highlighted">
-                    <kbd class="rounded border border-default bg-muted/50 px-1.5 py-0.5 text-xs font-semibold">
-                      {{ shortcut.key }}
-                    </kbd>
-                  </th>
-                  <td class="px-4 py-3 text-highlighted">{{ shortcut.action }}</td>
-                  <td class="px-4 py-3 text-muted">{{ shortcut.context }}</td>
-                </tr>
+        <div class="grid gap-x-8 gap-y-5 md:grid-cols-2">
+          <section aria-labelledby="shortcuts-triage">
+            <h3 id="shortcuts-triage" class="mb-1 flex items-center gap-2 text-sm text-ink">
+              <UIcon name="i-lucide-keyboard" class="size-4" aria-hidden="true" />
+              Triage Mode
+            </h3>
+            <ul class="m-0 flex list-none flex-col divide-y divide-line-subtle p-0">
+              <template v-for="shortcut in triageRows" :key="`${shortcut.key}-${shortcut.action}`">
+                <li v-if="shortcut.group" class="herring-label pb-1 pt-3">{{ shortcut.group }}</li>
+                <li class="flex items-center justify-between gap-3 py-2 text-sm">
+                  <span class="min-w-0 text-ink">
+                    {{ shortcut.action }}
+                    <span v-if="shortcut.note" class="block text-xs text-slate-ink">{{ shortcut.note }}</span>
+                  </span>
+                  <kbd class="herring-kbd shrink-0 whitespace-nowrap">{{ shortcut.key }}</kbd>
+                </li>
               </template>
-            </tbody>
-          </table>
+            </ul>
+          </section>
+          <section aria-labelledby="shortcuts-editing">
+            <h3 id="shortcuts-editing" class="mb-1 flex items-center gap-2 text-sm text-ink">
+              <UIcon name="i-lucide-pencil" class="size-4" aria-hidden="true" />
+              Editing Mode
+            </h3>
+            <ul class="m-0 flex list-none flex-col divide-y divide-line-subtle p-0">
+              <li
+                v-for="shortcut in editingRows"
+                :key="`${shortcut.key}-${shortcut.action}`"
+                class="flex items-center justify-between gap-3 py-2 text-sm"
+              >
+                <span class="min-w-0 text-ink">
+                  {{ shortcut.action }}
+                  <span v-if="shortcut.note" class="block text-xs text-slate-ink">{{ shortcut.note }}</span>
+                </span>
+                <kbd class="herring-kbd shrink-0 whitespace-nowrap">{{ shortcut.key }}</kbd>
+              </li>
+            </ul>
+            <p class="m-0 mt-3 text-xs leading-5 text-slate-ink">
+              Decisions commit your notes, set the review status and move to the next candidate.
+            </p>
+          </section>
         </div>
       </div>
     </template>

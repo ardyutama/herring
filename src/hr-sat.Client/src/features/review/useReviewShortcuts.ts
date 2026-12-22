@@ -1,5 +1,5 @@
 import type { CandidateHireOutcome, CandidateReviewStatus } from '@/features/candidates/api'
-import { computed, type Ref } from 'vue'
+import { computed, shallowRef, type Ref } from 'vue'
 import type { NotePhrase } from './notePhrases'
 
 export const requirementShortcutKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const
@@ -236,5 +236,21 @@ export function useReviewShortcuts(options: UseReviewShortcutsOptions) {
     return definitions
   })
 
+  const editingMode = shallowRef(false)
+
+  function onFocusIn(event: FocusEvent) {
+    editingMode.value = isEditableTarget(event.target)
+  }
+
+  function onFocusOut(event: FocusEvent) {
+    editingMode.value = isEditableTarget(event.relatedTarget)
+  }
+
   defineShortcuts(shortcuts)
+
+  return {
+    editingMode,
+    onFocusIn,
+    onFocusOut,
+  }
 }

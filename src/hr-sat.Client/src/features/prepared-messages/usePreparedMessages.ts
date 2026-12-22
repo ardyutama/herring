@@ -7,7 +7,6 @@ import {
   type MaybeRefOrGetter,
 } from 'vue'
 import type { CandidateSummary } from '@/features/candidates/api'
-import { contactability, contactabilityPlan } from '@/features/candidates/format'
 import type {
   EmailTemplate,
   EmailTemplateKind,
@@ -15,7 +14,12 @@ import type {
 } from '@/features/email-templates/api'
 import { listEmailTemplates, renderEmailTemplate } from '@/features/email-templates/api'
 import { problemMessage, problemMessageText } from '@/shared/problem-details'
-import { clipboardText } from './format'
+import {
+  clipboardText,
+  filterCandidatesByAudience,
+  partitionPreparedPool,
+  type PreparedMessageAudience,
+} from './format'
 
 /** One Prepared Message row's render lifecycle. */
 export type PreparedMessageState =
@@ -32,24 +36,15 @@ export type PreparedMessagesViewState = 'loading' | 'error' | 'ready'
 
 const COPIED_FEEDBACK_MS = 2000
 
-/**
- * Owns the Prepared Message list behind the send dialog. On open it fetches
- * the vacancy's Email Templates, then renders one message per Contactable
- * Candidate through parallel `POST /render` calls — no bulk endpoint and no
- * client-side placeholder duplication. Each row carries its own
- * loading/error/ready union with a per-row retry; a `templatesRevision` bump
- * (the stacked templates dialog closed) refetches and re-renders everything.
- * Nothing here records a message as sent — the system never sends.
- */
 export function usePreparedMessages(
   vacancyId: MaybeRefOrGetter<string>,
-  candidates: MaybeRefOrGetter<CandidateSummary[]>,
+  candidates: MaybeRefOrGetter<CandidateSummary[] | null>,
   open: MaybeRefOrGetter<boolean>,
-  templatesRevision: MaybeRefOrGetter<number>,
+  audience: MaybeRefOrGetter<PreparedMessageAudience> = 'all',
 ) {
   const templates = shallowRef<EmailTemplate[] | null>(null)
   const loadError = shallowRef<string | null>(null)
-  const rows = shallowRef<PreparedMessageRow[]>([])
+  const renderedCache = shallowRef<Map<number, PreparedMessageState>>(new Map())
   const copiedCandidateId = shallowRef<number | null>(null)
   let copyTimer: ReturnType<typeof setTimeout> | null = null
   let generation = 0
@@ -58,97 +53,126 @@ export function usePreparedMessages(
     if (loadError.value !== null) {
       return 'error'
     }
-    return templates.value === null ? 'loading' : 'ready'
+    if (toValue(candidates) === null || templates.value === null) {
+      return 'loading'
+    }
+    return 'ready'
   })
 
-  const plan = computed(() => contactabilityPlan(toValue(candidates)))
-  const contactable = computed(() => plan.value.contactable)
-  const missingEmail = computed(() => plan.value.missingEmail)
-  const excludedUndecided = computed(() => plan.value.undecided.length)
-  const excludedOutcome = computed(() => plan.value.outcomeRecorded.length)
+  const filteredCandidates = computed(() =>
+    filterCandidatesByAudience(toValue(candidates) ?? [], toValue(audience)),
+  )
+  const pool = computed(() => partitionPreparedPool(filteredCandidates.value))
+  const contactable = computed(() => pool.value.contactable)
+  const missingEmail = computed(() => pool.value.missingEmail)
+  const excludedUndecided = computed(() => pool.value.undecided.length)
+  const excludedOutcome = computed(() => pool.value.outcomeRecorded.length)
+  const excludedScreenedOut = computed(() => pool.value.screenedOut.length)
 
   /** Kinds with at least one Contactable Candidate but no template — blocked with a path forward. */
   const missingTemplateKinds = computed<EmailTemplateKind[]>(() => {
     const present = templates.value ?? []
     const kinds = new Set<EmailTemplateKind>()
     for (const candidate of contactable.value) {
-      const classification = contactability(candidate)
-      if (
-        classification.kind === 'contactable' &&
-        !present.some((template) => template.kind === classification.decidedAs)
-      ) {
-        kinds.add(classification.decidedAs)
+      if (candidate.reviewStatus !== 'shortlisted' && candidate.reviewStatus !== 'rejected') {
+        continue
+      }
+      if (!present.some((template) => template.kind === candidate.reviewStatus)) {
+        kinds.add(candidate.reviewStatus)
       }
     }
     return [...kinds]
   })
 
-  function setRowState(candidateId: number, state: PreparedMessageState, token: number) {
+  const rows = computed<PreparedMessageRow[]>(() => {
+    const present = templates.value
+    if (present === null) {
+      return []
+    }
+    return contactable.value.flatMap<PreparedMessageRow>((candidate) => {
+      if (candidate.reviewStatus !== 'shortlisted' && candidate.reviewStatus !== 'rejected') {
+        return []
+      }
+      if (!present.some((template) => template.kind === candidate.reviewStatus)) {
+        return []
+      }
+      return [
+        {
+          candidate,
+          state: renderedCache.value.get(candidate.id) ?? { kind: 'loading' },
+        },
+      ]
+    })
+  })
+
+  function setCachedState(candidateId: number, state: PreparedMessageState, token: number) {
     if (token !== generation) {
       return
     }
-    rows.value = rows.value.map((row) =>
-      row.candidate.id === candidateId ? { ...row, state } : row,
-    )
+    const next = new Map(renderedCache.value)
+    next.set(candidateId, state)
+    renderedCache.value = next
   }
 
-  async function renderRow(row: PreparedMessageRow, token: number) {
+  async function renderCandidate(candidate: CandidateSummary, token: number) {
     if (token !== generation) {
       return
     }
-    const classification = contactability(row.candidate)
-    if (classification.kind !== 'contactable') {
+    if (candidate.reviewStatus !== 'shortlisted' && candidate.reviewStatus !== 'rejected') {
       return
     }
-    const template = (templates.value ?? []).find(
-      (item) => item.kind === classification.decidedAs,
-    )
+    const template = (templates.value ?? []).find((item) => item.kind === candidate.reviewStatus)
     if (!template) {
       return
     }
-    setRowState(row.candidate.id, { kind: 'loading' }, token)
+    setCachedState(candidate.id, { kind: 'loading' }, token)
     try {
       const message = await renderEmailTemplate(toValue(vacancyId), {
         subject: template.subject,
         body: template.body,
-        candidateId: row.candidate.id,
+        candidateId: candidate.id,
       })
-      setRowState(row.candidate.id, { kind: 'ready', message }, token)
+      setCachedState(candidate.id, { kind: 'ready', message }, token)
     } catch (error) {
-      setRowState(row.candidate.id, {
-        kind: 'error',
-        message: problemMessageText(problemMessage(error, "Couldn't prepare this message")),
-      }, token)
+      setCachedState(
+        candidate.id,
+        {
+          kind: 'error',
+          message: problemMessageText(problemMessage(error, "Couldn't prepare this message")),
+        },
+        token,
+      )
     }
+  }
+
+  async function renderUncachedRows(token: number) {
+    if (token !== generation || templates.value === null) {
+      return
+    }
+    const uncached = rows.value
+      .map((row) => row.candidate)
+      .filter((candidate) => !renderedCache.value.has(candidate.id))
+    await Promise.all(uncached.map((candidate) => renderCandidate(candidate, token)))
   }
 
   async function load() {
     const token = ++generation
     loadError.value = null
     templates.value = null
-    rows.value = []
+    renderedCache.value = new Map()
     copiedCandidateId.value = null
+
+    if (toValue(candidates) === null) {
+      return
+    }
+
     try {
       const list = await listEmailTemplates(toValue(vacancyId))
       if (token !== generation) {
         return
       }
       templates.value = list
-      if (token !== generation) {
-        return
-      }
-      rows.value = contactable.value.flatMap<PreparedMessageRow>((candidate) => {
-        const classification = contactability(candidate)
-        if (
-          classification.kind !== 'contactable' ||
-          !list.some((template) => template.kind === classification.decidedAs)
-        ) {
-          return []
-        }
-        return [{ candidate, state: { kind: 'loading' } }]
-      })
-      // The renders fan out in parallel; each row resolves on its own.
-      await Promise.all(rows.value.map((row) => renderRow(row, token)))
+      await renderUncachedRows(token)
     } catch (error) {
       if (token !== generation) {
         return
@@ -159,9 +183,8 @@ export function usePreparedMessages(
 
   /** Re-renders one failed row, leaving the rest of the list alone. */
   function retry(candidate: CandidateSummary) {
-    const row = rows.value.find((item) => item.candidate.id === candidate.id)
-    if (row) {
-      void renderRow(row, generation)
+    if (rows.value.some((row) => row.candidate.id === candidate.id)) {
+      void renderCandidate(candidate, generation)
     }
   }
 
@@ -181,22 +204,42 @@ export function usePreparedMessages(
   }
 
   watch(
-    () => toValue(open),
-    (isOpen) => {
-      if (isOpen) {
+    [() => toValue(open), () => toValue(candidates) !== null],
+    ([isOpen, hasCandidates]) => {
+      if (!isOpen) {
+        return
+      }
+      if (hasCandidates) {
         void load()
+      } else {
+        generation += 1
+        loadError.value = null
+        templates.value = null
+        renderedCache.value = new Map()
+        copiedCandidateId.value = null
+      }
+    },
+    { immediate: true },
+  )
+
+  watch(
+    () => toValue(audience),
+    () => {
+      if (toValue(open) && templates.value !== null) {
+        void renderUncachedRows(generation)
       }
     },
   )
 
-  watch(
-    () => toValue(templatesRevision),
-    () => {
-      if (toValue(open)) {
-        void load()
-      }
-    },
-  )
+  function invalidate() {
+    if (toValue(open) && toValue(candidates) !== null) {
+      void load()
+    } else {
+      generation += 1
+      templates.value = null
+      renderedCache.value = new Map()
+    }
+  }
 
   onScopeDispose(() => {
     if (copyTimer !== null) {
@@ -212,9 +255,11 @@ export function usePreparedMessages(
     missingEmail,
     excludedUndecided,
     excludedOutcome,
+    excludedScreenedOut,
     missingTemplateKinds,
     copiedCandidateId,
     load,
+    invalidate,
     retry,
     copy,
   }

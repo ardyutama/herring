@@ -57,24 +57,12 @@ const displayBody = computed(
 </script>
 
 <template>
-  <section
-    class="rounded-xl border border-default bg-default shadow-sm"
-    aria-label="Source email"
-  >
-    <div class="flex items-center gap-3 px-4 py-3">
-      <div class="min-w-0 flex-1">
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h2 class="text-xs font-semibold uppercase tracking-[0.06em] text-muted">
-            Source email
-          </h2>
-          <span v-if="sentAtLabel" class="text-xs text-muted">Received {{ sentAtLabel }}</span>
-        </div>
-        <p class="mt-0.5 truncate text-sm font-semibold text-highlighted">{{ displaySubject }}</p>
-        <p class="truncate text-xs text-muted">From {{ senderLabel }}</p>
-      </div>
+  <section class="herring-card p-4" aria-label="Source email">
+    <div class="flex items-center justify-between gap-3">
+      <h2 class="herring-label">Source Email</h2>
       <UButton
         color="neutral"
-        variant="ghost"
+        variant="outline"
         size="sm"
         icon="i-lucide-mail-open"
         :aria-label="`Open source email: ${displaySubject}`"
@@ -85,12 +73,12 @@ const displayBody = computed(
         @click="open = true"
       >
         Open
-        <kbd
-          class="ml-1 rounded border border-current/40 px-1.5 py-0.5 text-[0.65rem] font-semibold"
-          aria-hidden="true"
-        >O</kbd>
+        <kbd class="herring-kbd" aria-hidden="true">O</kbd>
       </UButton>
     </div>
+    <p class="mt-1.5 truncate text-[13.5px] text-slate-ink">
+      {{ displaySubject }} · From {{ senderLabel }}<template v-if="sentAtLabel"> · Received {{ sentAtLabel }}</template>
+    </p>
   </section>
 
   <UModal

@@ -1,45 +1,27 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { formatDate } from '@/features/vacancies/format'
-import { formatReceivedAt, normalizeCvLink } from '@/features/candidates/format'
 import type { CandidateHireOutcome, CandidateReviewStatus } from '@/features/candidates/api'
 import type { LocationQueryRaw } from 'vue-router'
 
-const intakeSourceLabels: Record<string, string> = {
-  email: 'Source Email',
-  form: 'Form Response',
+const reviewStatusBadges: Record<CandidateReviewStatus, { label: string; icon?: string }> = {
+  new: { label: 'New' },
+  flagged: { label: 'Flagged', icon: 'i-lucide-flag' },
+  shortlisted: { label: 'Shortlisted', icon: 'i-lucide-check' },
+  rejected: { label: 'Rejected', icon: 'i-lucide-x' },
 }
 
-const reviewStatusLabels: Record<CandidateReviewStatus, string> = {
-  new: 'New',
-  flagged: 'Flagged',
-  shortlisted: 'Shortlisted',
-  rejected: 'Rejected',
+const hireOutcomeBadges: Record<Exclude<CandidateHireOutcome, 'none'>, { label: string; icon?: string }> = {
+  hired: { label: 'Hired', icon: 'i-lucide-check' },
+  runaway: { label: 'Runaway', icon: 'i-lucide-triangle-alert' },
+  declined: { label: 'Declined' },
 }
 
-const reviewStatusColors: Record<CandidateReviewStatus, 'neutral' | 'warning' | 'success' | 'error'> = {
-  new: 'neutral',
-  flagged: 'warning',
-  shortlisted: 'success',
-  rejected: 'error',
-}
-
-const hireOutcomeLabels: Record<Exclude<CandidateHireOutcome, 'none'>, string> = {
-  hired: 'Hired',
-  runaway: 'Runaway',
-  declined: 'Declined',
-}
-
-const hireOutcomeColors: Record<Exclude<CandidateHireOutcome, 'none'>, 'neutral' | 'success' | 'error'> = {
-  hired: 'success',
-  runaway: 'error',
-  declined: 'neutral',
-}
-
-const props = defineProps<{
+defineProps<{
   vacancyId: string
   title: string
+  candidateName: string
   openedOn: string
+  roundNumber: number | null
   /** 1-based position of the current candidate; 0 while unknown. */
   position: number
   total: number
@@ -48,127 +30,98 @@ const props = defineProps<{
   backQuery: LocationQueryRaw
   reviewStatus: CandidateReviewStatus
   hireOutcome: CandidateHireOutcome
-  isRoundClosed: boolean
-  vacancyClosed: boolean
-  /** Which evidence the workspace renders: a Source Email or a Form Response. */
-  intakeSource: string
-  /** The form Timestamp (system data, form variant only); raw or parsed ISO. */
-  submittedAt: string | null
   isResubmitted: boolean
-  /** The stored CV link for form candidates; null when the cell is empty. */
-  cvLink: string | null
-  /** The form layout is still loading, so the CV-link state is unknown. */
-  cvLinkPending: boolean
 }>()
 
-const isFormVariant = computed(() => props.intakeSource === 'form')
-const sourceLabel = computed(
-  () => intakeSourceLabels[props.intakeSource] ?? props.intakeSource,
-)
-const submittedAtLabel = computed(() =>
-  props.submittedAt ? formatReceivedAt(props.submittedAt) : null,
-)
-const safeCvLink = computed(() => normalizeCvLink(props.cvLink))
+const pane = defineModel<'evidence' | 'review'>('pane', { default: 'evidence' })
 </script>
 
 <template>
-  <header class="flex flex-col gap-2">
-    <div class="flex flex-wrap items-center gap-3">
-      <RouterLink
-        :to="{ name: 'vacancy-detail', params: { id: vacancyId }, query: backQuery }"
-        aria-label="Back to candidate list"
-        title="Back to candidate list"
-        class="-ml-2 inline-flex size-10 shrink-0 items-center justify-center rounded-xl text-muted transition-colors hover:bg-muted hover:text-highlighted"
-      >
-        <UIcon name="i-lucide-chevron-left" class="size-5" aria-hidden="true" />
-      </RouterLink>
-      <div class="min-w-0 flex-1">
-        <h1 class="truncate text-xl font-bold tracking-tight text-highlighted">{{ title }}</h1>
-        <p class="text-xs text-muted">Opened {{ formatDate(openedOn) }}</p>
-      </div>
-      <div class="flex shrink-0 flex-wrap items-center justify-end gap-3">
-        <div class="text-right">
-          <span
-            class="block text-sm font-semibold tabular-nums text-highlighted"
-            aria-label="Candidate position"
-          >
-            {{ position }} / {{ total }}
-          </span>
-          <span class="block text-xs tabular-nums text-muted" aria-label="Vacancy progress">
-            {{ processed }} / {{ progressTotal }} reviewed
-          </span>
-        </div>
-        <div v-if="isRoundClosed || vacancyClosed" class="flex flex-wrap justify-end gap-1.5">
-          <UBadge
-            :color="reviewStatusColors[reviewStatus]"
-            variant="subtle"
-            class="rounded-full"
-            :aria-label="`Review status: ${reviewStatusLabels[reviewStatus]}`"
-          >
-            {{ reviewStatusLabels[reviewStatus] }}
-          </UBadge>
-          <UBadge
-            v-if="vacancyClosed && hireOutcome !== 'none'"
-            :color="hireOutcomeColors[hireOutcome]"
-            variant="subtle"
-            class="rounded-full"
-            :aria-label="`Hire outcome: ${hireOutcomeLabels[hireOutcome]}`"
-          >
-            {{ hireOutcomeLabels[hireOutcome] }}
-          </UBadge>
-        </div>
-      </div>
-    </div>
-
-    <!-- Source-identity meta line (issue 04, decision 5): same grammar on both
-         variants; the form Timestamp is system data, never a picked column. -->
-    <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-muted">
-      <UBadge color="neutral" variant="subtle" class="rounded-full">{{ sourceLabel }}</UBadge>
-      <template v-if="submittedAtLabel">
-        <span aria-hidden="true">·</span>
-        <span>Submitted {{ submittedAtLabel }}</span>
-      </template>
-      <template v-if="isResubmitted">
-        <span aria-hidden="true">·</span>
+  <header class="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line bg-white px-3.5 py-2.5 md:px-5 md:py-3">
+    <div class="min-w-0">
+      <nav class="mb-0.5 flex items-center gap-1.5 text-[13px] text-slate-ink" aria-label="Breadcrumb">
+        <RouterLink
+          :to="{ name: 'vacancy-detail', params: { id: vacancyId }, query: backQuery }"
+          aria-label="Back to candidate list"
+          title="Back to candidate list"
+          class="inline-flex min-w-0 items-center gap-1 rounded-md font-medium text-slate-ink hover:text-cobalt"
+        >
+          <UIcon name="i-lucide-chevron-left" class="size-3.5 shrink-0" aria-hidden="true" />
+          <span class="truncate">{{ title }}</span>
+        </RouterLink>
+        <span aria-hidden="true">/</span>
+        <span v-if="roundNumber !== null" class="shrink-0">Round {{ roundNumber }}</span>
+        <span v-else class="shrink-0">Opened {{ formatDate(openedOn) }}</span>
+      </nav>
+      <h1 class="flex flex-wrap items-center gap-2.5 font-display text-[22px] leading-tight font-bold text-ink">
+        {{ candidateName }}
+        <span
+          class="herring-badge"
+          :class="`herring-badge-${reviewStatus}`"
+          :aria-label="`Review status: ${reviewStatusBadges[reviewStatus].label}`"
+        >
+          <UIcon
+            v-if="reviewStatusBadges[reviewStatus].icon"
+            :name="reviewStatusBadges[reviewStatus].icon!"
+            class="size-3"
+            aria-hidden="true"
+          />
+          {{ reviewStatusBadges[reviewStatus].label }}
+        </span>
+        <span
+          v-if="hireOutcome !== 'none'"
+          class="herring-badge"
+          :class="`herring-badge-${hireOutcome}`"
+          :aria-label="`Hire outcome: ${hireOutcomeBadges[hireOutcome].label}`"
+        >
+          <UIcon
+            v-if="hireOutcomeBadges[hireOutcome].icon"
+            :name="hireOutcomeBadges[hireOutcome].icon!"
+            class="size-3"
+            aria-hidden="true"
+          />
+          {{ hireOutcomeBadges[hireOutcome].label }}
+        </span>
+        <span
+          v-else-if="reviewStatus === 'shortlisted'"
+          class="herring-badge herring-badge-bench"
+          aria-label="Hire outcome: Bench"
+        >
+          Bench
+        </span>
         <UTooltip
+          v-if="isResubmitted"
           text="A newer form response replaced the stored one on a later upload. Review status, notes, and typed details were kept."
         >
-          <UBadge color="neutral" variant="subtle" class="rounded-full">Resubmitted</UBadge>
+          <span class="herring-badge herring-badge-resubmitted">Resubmitted</span>
         </UTooltip>
-      </template>
+      </h1>
+    </div>
 
-      <!-- The CV link is a header action on the form variant; the disabled gap
-           state never hides, so HR sees the missing link (decision 1). -->
-      <span v-if="isFormVariant" class="ml-auto inline-flex items-center">
-        <USkeleton v-if="cvLinkPending" class="h-8 w-28 rounded-xl" aria-hidden="true" />
-        <UButton
-          v-else-if="safeCvLink"
-          :to="safeCvLink"
-          target="_blank"
-          rel="noopener"
-          icon="i-lucide-external-link"
-          color="neutral"
-          variant="outline"
-          aria-keyshortcuts="C"
-          title="Open CV in a new tab (C)"
-        >
-          Open CV
-          <kbd
-            class="ml-1 rounded border border-current/40 px-1.5 py-0.5 text-[0.65rem] font-semibold"
-            aria-hidden="true"
-          >C</kbd>
-        </UButton>
-        <UButton
-          v-else
-          disabled
-          icon="i-lucide-file-warning"
-          color="neutral"
-          variant="outline"
-          title="No valid CV link in the form response"
-        >
-          No CV link
-        </UButton>
-      </span>
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="text-right font-mono leading-[1.25] tabular-nums text-slate-ink">
+        <span class="block text-[13px] font-medium text-slate-ink" aria-label="Candidate position">
+          {{ position }} / {{ total }}
+        </span>
+        <span class="block text-[11.5px] font-medium text-slate-ink" aria-label="Vacancy progress">
+          {{ processed }} / {{ progressTotal }} reviewed
+        </span>
+      </div>
+      <div class="herring-seg lg:hidden" role="group" aria-label="Workspace pane">
+        <button
+          type="button"
+          class="herring-seg-btn"
+          :aria-pressed="pane === 'evidence'"
+          @click="pane = 'evidence'"
+        >Evidence</button>
+        <button
+          type="button"
+          class="herring-seg-btn"
+          :aria-pressed="pane === 'review'"
+          @click="pane = 'review'"
+        >Review</button>
+      </div>
     </div>
   </header>
 </template>
+

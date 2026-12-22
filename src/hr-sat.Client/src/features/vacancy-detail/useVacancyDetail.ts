@@ -35,6 +35,7 @@ export function useVacancyDetail(vacancyId: Ref<string>) {
       if (token !== requestToken) {
         return
       }
+      vacancy.value = null
       loadError.value = problemMessageText(problemMessage(error, 'Something went wrong'))
     }
   }
@@ -43,7 +44,6 @@ export function useVacancyDetail(vacancyId: Ref<string>) {
   watch(
     vacancyId,
     () => {
-      vacancy.value = null
       loadError.value = null
       void load()
     },

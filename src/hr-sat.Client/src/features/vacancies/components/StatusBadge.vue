@@ -5,12 +5,21 @@ defineProps<{
 </script>
 
 <template>
-  <UBadge
-    :color="status === 'open' ? 'success' : 'neutral'"
-    variant="subtle"
-    class="gap-1.5"
+  <span
+    class="herring-badge"
+    :class="status === 'open' ? 'herring-badge-open' : 'herring-badge-closed'"
   >
-    <span class="size-1.5 rounded-full bg-current" aria-hidden="true" />
+    <span
+      v-if="status === 'open'"
+      class="size-1.5 rounded-full bg-spring"
+      aria-hidden="true"
+    />
+    <UIcon
+      v-else
+      name="i-lucide-lock"
+      class="size-3 shrink-0"
+      aria-hidden="true"
+    />
     {{ status === 'open' ? 'Open' : 'Closed' }}
-  </UBadge>
+  </span>
 </template>
