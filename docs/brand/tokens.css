@@ -17,6 +17,40 @@
   --herring-ink-on-green: #11161c;
   --herring-ink-on-green-dark: #6ee7c1;
 
+  --herring-status-shortlisted-bg: #d6f5e6;
+  --herring-status-shortlisted-fg: #05573a;
+  --herring-status-shortlisted-solid: #25ce8a;
+  --herring-status-shortlisted-on-solid: #11161c;
+
+  --herring-status-flagged-bg: #fdecc4;
+  --herring-status-flagged-fg: #6a3a00;
+  --herring-status-flagged-solid: #f4b73f;
+  --herring-status-flagged-on-solid: #11161c;
+
+  --herring-status-rejected-bg: #e6ebf2;
+  --herring-status-rejected-fg: #33425a;
+  --herring-status-rejected-solid: #475569;
+  --herring-status-rejected-on-solid: #ffffff;
+
+  --herring-status-new-bg: #e7effd;
+  --herring-status-new-fg: #0f3d9c;
+
+  --herring-status-hired-bg: #1457d6;
+  --herring-status-hired-fg: #ffffff;
+
+  --herring-status-filled-bg: #d6f5e6;
+  --herring-status-filled-fg: #05573a;
+
+  --herring-status-error-bg: #fbe4e2;
+  --herring-status-error-fg: #8c1d18;
+  --herring-status-error-solid: #b42318;
+
+  --herring-status-open-bg: #111f31;
+  --herring-status-open-fg: #25ce8a;
+
+  --herring-status-closed-bg: #e6ebf2;
+  --herring-status-closed-fg: #33425a;
+
   --herring-font-display: 'Host Grotesk', system-ui, -apple-system, sans-serif;
   --herring-font-ui: 'Figtree', system-ui, -apple-system, sans-serif;
   --herring-font-mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', monospace;
