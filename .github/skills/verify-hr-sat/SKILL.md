@@ -18,7 +18,7 @@ Read [the feature map](./features/README.md) before driving a feature.
 ## Prerequisites
 
 - Docker daemon running (`docker info` succeeds) with `postgres:18-alpine` pullable/cached.
-- .NET 10 SDK (`dotnet --version`) and `mise` (provides Node 24 for `control-hr-sat` and `src/hr-sat.Client`).
+- .NET 11 SDK (`dotnet --version`) and `mise` (provides .NET 11 and Node 24 for `control-hr-sat` and `src/hr-sat.Client`).
 - Google Chrome or Chromium installed (auto-detected at `/Applications/Google Chrome.app/...` on macOS or via `CHROME_BIN`).
 
 ## Launch

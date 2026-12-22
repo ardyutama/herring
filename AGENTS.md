@@ -4,6 +4,10 @@
 
 Do not commit changes automatically. The maintainer commits and pushes manually.
 
+## Product and code naming
+
+`Herring` is the user-facing product brand for UI copy, icons, public documentation, API reference titles, and future desktop installers and data paths. `hr-sat` remains the internal repository, project, and namespace prefix (`hr-sat.slnx`, `src/hr-sat.*`, `hr_sat.*`), and product project names stay in the `hr-sat.{Module}` form.
+
 ## Architecture contract
 
 Applies to every change on both tiers. One request is one backend slice, and one user flow is one frontend slice. Folders are feature-first. Shared code is earned and moves to `Shared/` or `src/shared/` only at its second same-reason consumer. Complete each feature as a vertical slice in `docs/agents/workflow.md` order: backend slice, frontend feature folder, then seam tests.

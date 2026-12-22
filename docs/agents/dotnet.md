@@ -48,6 +48,10 @@ src/hr-sat.Web.Api/         composition root plus minimal-API endpoints mirrored
 
 ### Naming and placement
 
+- Use `Herring` as the user-facing product brand for UI copy, icons, public documentation,
+  API reference titles, and future desktop installers and data paths. Keep `hr-sat` as the
+  internal repository, project, and namespace prefix (`hr-sat.slnx`, `src/hr-sat.*`,
+  `hr_sat.*`).
 - Keep product project names in the `hr-sat.{Module}` form, including `hr-sat.Client`.
 - Place product projects under `src/` and test projects under `tests/`.
 - Name backend feature folders with plural domain nouns from `CONTEXT.md`, use-case
