@@ -42,7 +42,7 @@ public sealed class AppDbContext(
         }
 
         return await Vacancies
-            .FromSqlInterpolated($"SELECT * FROM vacancy WHERE id = {id} FOR UPDATE")
+            .FromSql($"SELECT * FROM vacancy WHERE id = {id} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
     }
 

@@ -16,8 +16,10 @@ transitive) are treated as build-breaking defects rather than advisory noise:
 - **Backend (NuGet):** `Directory.Build.props` sets `NuGetAudit=true`,
   `NuGetAuditLevel=low`, `NuGetAuditMode=all`, and promotes `NU1901`–`NU1904`
   to errors on all `.csproj` projects so vulnerable packages cannot silently
-  restore or pass tests. Prefer minimal-surface packages over umbrella packages
-  that pull unneeded subsystems (for example, `MimeKit.Core` instead of the
+  restore or pass tests. Root `nuget.config` enforces `minPublishAgeHours="168"`
+  (7 days on .NET 11) on `nuget.org` so fresh package versions cool down before
+  adoption. Prefer minimal-surface packages over umbrella packages that pull
+  unneeded subsystems (for example, `MimeKit.Core` instead of the
   cryptography-bearing `MimeKit` meta-package).
 - **Frontend (npm):** `src/hr-sat.Client/package.json` enforces
   `npm run audit` (`npm audit --audit-level=low`), and `src/hr-sat.Client/.npmrc`
@@ -43,5 +45,5 @@ transitive) are treated as build-breaking defects rather than advisory noise:
   cover.
 - `Microsoft.OpenApi` is pinned for transitive resolution
   (`CentralPackageTransitivePinningEnabled`); its pin must stay at or above the
-  floor required by `Microsoft.AspNetCore.OpenApi` (for example, `2.13.1` for
-  the `10.0.16` servicing train).
+  floor required by `Microsoft.AspNetCore.OpenApi` (for example, `3.11.1` for
+  the `11.0.1` servicing train).

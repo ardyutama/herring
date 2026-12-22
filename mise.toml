@@ -1,4 +1,5 @@
 [tools]
+dotnet = "11"
 node = "24"
 
 [tasks.setup]

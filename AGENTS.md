@@ -26,7 +26,7 @@ When a mistake repeats, fix it at the highest level that works and update this t
 | --- | --- |
 | Zero known NuGet vulnerabilities (direct or transitive, low and above) | `Directory.Build.props` (`NuGetAuditMode=all`, `WarningsAsErrors` `NU1901`–`NU1904`), `mise run audit`, `.github/workflows/ci.yml` |
 | Zero known npm vulnerabilities (direct or transitive, low and above) | `src/hr-sat.Client/package.json` (`npm run audit`), `mise run audit`, `.github/workflows/ci.yml` |
-| Minimum 7-day release age before adopting new dependency versions | `src/hr-sat.Client/.npmrc` (`min-release-age=7`) and `.github/dependabot.yml` (`cooldown.default-days: 7`) |
+| Minimum 7-day release age before adopting new dependency versions | `nuget.config` (`minPublishAgeHours="168"`), `src/hr-sat.Client/.npmrc` (`min-release-age=7`), and `.github/dependabot.yml` (`cooldown.default-days: 7`) |
 | Backend layer boundaries and cross-slice isolation | `tests/hr-sat.Tests/Architecture/SliceArchitectureTests.cs` |
 | Boundary enum parsing uses `EnumParsing.TryParseDefined<TEnum>` (no raw `Enum.Parse` or `Enum.TryParse`) | `SliceArchitectureTests.Application_and_Api_use_EnumParsing_instead_of_raw_Enum_Parse` |
 | Every `ICommand` has a sibling FluentValidation `AbstractValidator<TCommand>` | `SliceArchitectureTests.Every_command_has_a_FluentValidation_validator` |
