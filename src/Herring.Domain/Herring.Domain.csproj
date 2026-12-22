@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Herring.Domain</RootNamespace>
+    <AssemblyName>Herring.Domain</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Herring.Application" />
+    <InternalsVisibleTo Include="Herring.Tests" />
+  </ItemGroup>
+
+</Project>

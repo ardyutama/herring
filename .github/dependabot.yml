@@ -28,7 +28,7 @@ updates:
           - version-update:semver-major
 
   - package-ecosystem: npm
-    directory: /src/hr-sat.Client
+    directory: /src/Herring.Client
     schedule:
       interval: weekly
       day: monday

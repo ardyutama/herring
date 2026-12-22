@@ -1,0 +1,49 @@
+{
+  "name": "herring.client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --build && vite build",
+    "preview": "vite preview",
+    "type-check": "vue-tsc --build",
+    "lint": "oxlint . --fix",
+    "test": "vitest run",
+    "audit": "npm audit --audit-level=low"
+  },
+  "dependencies": {
+    "@fontsource/figtree": "^5.3.1",
+    "@fontsource/geist-mono": "^5.3.1",
+    "@fontsource/host-grotesk": "^5.3.1",
+    "@nuxt/ui": "^4.13.3",
+    "tailwindcss": "^4.3.5",
+    "vue": "^3.5.42",
+    "vue-pdf-embed": "^2.1.6",
+    "vue-router": "^4.6.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@iconify-json/lucide": "^1.2.128",
+    "@tsconfig/node24": "^24.0.4",
+    "@types/node": "^24.13.3",
+    "@vitejs/plugin-vue": "^6.0.8",
+    "@vue/test-utils": "^2.6.0",
+    "@vue/tsconfig": "^0.9.1",
+    "jsdom": "^27.4.0",
+    "oxlint": "~1.80.0",
+    "typescript": "~6.0.0",
+    "vite": "^8.4.5",
+    "vitest": "^4.1.12",
+    "vue-tsc": "^3.3.11"
+  },
+  "overrides": {
+    "js-beautify": {
+      "editorconfig": "^4.0.3",
+      "glob": "^15.0.9"
+    }
+  },
+  "engines": {
+    "node": "^22.18.0 || >=24.15.0"
+  }
+}

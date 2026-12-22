@@ -6,8 +6,6 @@ Herring organizes emailed (`.eml`) and Google Forms CSV job applications into Va
 
 In the review workspace, you read attached PDF CVs inline, record Manual Requirement Reviews, and decide on candidates with keyboard shortcuts or buttons. Herring evaluates Screening Rules against Form Responses and tracks Hire Outcomes against each vacancy's Needed Hires. It generates Prepared Messages from vacancy Email Templates for HR to copy or open in an email client.
 
-Herring is the product brand. `hr-sat.*` remains the internal solution and project prefix across the repository.
-
 ## Prerequisites
 
 - [mise](https://mise.jdx.dev/) (manages .NET 11, Node 24, and dev tasks)
@@ -22,7 +20,7 @@ Start PostgreSQL 18, the ASP.NET Core Web API (`http://localhost:5086`), and the
 mise run dev
 ```
 
-`mise run setup` runs automatically before starting PostgreSQL. It generates a local password in `secrets/db_password.txt` (gitignored) and syncs `ConnectionStrings:Database` into `dotnet user-secrets` for `src/hr-sat.Web.Api`.
+`mise run setup` runs automatically before starting PostgreSQL. It generates a local password in `secrets/db_password.txt` (gitignored) and syncs `ConnectionStrings:Database` into `dotnet user-secrets` for `src/Herring.Web.Api`.
 
 Stop PostgreSQL without removing data:
 
@@ -30,18 +28,38 @@ Stop PostgreSQL without removing data:
 mise run db:stop
 ```
 
+### Migrating an older local PostgreSQL volume
+
+If you previously ran the pre-rename container (`hr-sat-dev`) with database `hr_sat`, PostgreSQL will not create database `herring` inside the existing `herring_postgres_data` volume. Stop any running API process, then pick one option.
+
+Reset to a fresh seeded local database:
+
+```sh
+docker rm -f hr-sat-dev
+docker volume rm herring_postgres_data
+mise run dev
+```
+
+Keep existing local data by renaming the database in place:
+
+```sh
+docker exec -e PGPASSWORD="$(tr -d '\r\n' < secrets/db_password.txt)" hr-sat-dev psql -U postgres -d postgres -c 'ALTER DATABASE hr_sat RENAME TO herring;'
+docker rm -f hr-sat-dev
+mise run dev
+```
+
 ## Verify
 
 Run backend tests (requires Docker for Testcontainers PostgreSQL 18):
 
 ```sh
-dotnet test tests/hr-sat.Tests/hr-sat.Tests.csproj
+dotnet test tests/Herring.Tests/Herring.Tests.csproj
 ```
 
 Run client lint, type-check, tests, and production build:
 
 ```sh
-cd src/hr-sat.Client
+cd src/Herring.Client
 npm run lint
 npm run type-check
 npm run test

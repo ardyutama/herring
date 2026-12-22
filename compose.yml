@@ -1,10 +1,10 @@
 services:
   db:
     image: postgres:18-alpine
-    container_name: hr-sat-dev
+    container_name: herring-dev
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_DB: hr_sat
+      POSTGRES_DB: herring
       POSTGRES_PASSWORD_FILE: /run/secrets/db_password
       POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
     secrets:
@@ -34,7 +34,7 @@ services:
         max-size: "10m"
         max-file: "3"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d hr_sat"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d herring"]
       interval: 2s
       timeout: 3s
       retries: 15

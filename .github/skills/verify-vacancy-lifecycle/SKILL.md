@@ -1,11 +1,11 @@
 ---
 name: verify-vacancy-lifecycle
-description: "Formally model-check the hr-sat Vacancy, IntakeRound, and Candidate lifecycle state machine (settled rounds, closed vacancies, hire outcomes, screening verdicts, candidate deletion, and promotion) with TLA+ and /statechart. Use before or after changing Vacancy, IntakeRound, Candidate, promotion, screening refresh, VacancyProgress, or CandidateListReader lifecycle rules."
+description: "Formally model-check the Herring Vacancy, IntakeRound, and Candidate lifecycle state machine (settled rounds, closed vacancies, hire outcomes, screening verdicts, candidate deletion, and promotion) with TLA+ and /statechart. Use before or after changing Vacancy, IntakeRound, Candidate, promotion, screening refresh, VacancyProgress, or CandidateListReader lifecycle rules."
 ---
 
 # Verify Vacancy, Intake Round, and Candidate Lifecycle
 
-This skill formally checks the cross-operation lifecycle invariants of `hr-sat` using TLA+ (`VacancyLifecycle.tla`) and the pstack `/statechart` skill. Unit tests check individual transitions; this check exhaustively explores every reachable sequence of vacancy, round, review, hire-outcome, screening-rule, deletion, import, and promotion commands within its bound.
+This skill formally checks the cross-operation lifecycle invariants of `Herring` using TLA+ (`VacancyLifecycle.tla`) and the pstack `/statechart` skill. Unit tests check individual transitions; this check exhaustively explores every reachable sequence of vacancy, round, review, hire-outcome, screening-rule, deletion, import, and promotion commands within its bound.
 
 ## Sync commit and covered code
 
@@ -21,25 +21,25 @@ Check whether a change touches the verified model by running:
 
 ```sh
 git diff 5a008bed95d5538a80bd308afd41ba1aa4d43b55..HEAD -- \
-  src/hr-sat.Domain/Domain/Vacancies/Vacancy.cs \
-  src/hr-sat.Domain/Domain/Vacancies/VacancyLifecycleRules.cs \
-  src/hr-sat.Domain/Domain/Vacancies/VacancyRoundRules.cs \
-  src/hr-sat.Domain/Domain/Vacancies/VacancyPromotionRules.cs \
-  src/hr-sat.Domain/Domain/IntakeRounds/IntakeRound.cs \
-  src/hr-sat.Domain/Domain/Candidates/Candidate.cs \
-  src/hr-sat.Domain/Domain/Candidates/CandidateReviewTransitions.cs \
-  src/hr-sat.Domain/Domain/Candidates/CandidateHireOutcomeTransitions.cs \
-  src/hr-sat.Domain/Domain/Candidates/CandidatePromotionRules.cs \
-  src/hr-sat.Application/Features/Shared/VacancyWrite.cs \
-  src/hr-sat.Application/Features/Shared/RoundWrite.cs \
-  src/hr-sat.Application/Features/Shared/ActiveRoundScreeningRefresher.cs \
-  src/hr-sat.Application/Features/ScreeningRules/Upsert/UpsertScreeningRulesCommandHandler.cs \
-  src/hr-sat.Application/Features/ScreeningRules/Preview/PreviewScreeningRulesQueryHandler.cs \
-  src/hr-sat.Application/Features/Candidates/PromoteCandidates/PromoteCandidatesCommandHandler.cs \
-  src/hr-sat.Application/Features/Candidates/Delete/DeleteCandidateCommandHandler.cs \
-  src/hr-sat.Application/Features/Vacancies/VacancyProgress.cs \
-  src/hr-sat.Application/Features/Candidates/Shared/CandidateListReader.cs \
-  src/hr-sat.Client/src/features/candidates/format.ts
+  src/Herring.Domain/Domain/Vacancies/Vacancy.cs \
+  src/Herring.Domain/Domain/Vacancies/VacancyLifecycleRules.cs \
+  src/Herring.Domain/Domain/Vacancies/VacancyRoundRules.cs \
+  src/Herring.Domain/Domain/Vacancies/VacancyPromotionRules.cs \
+  src/Herring.Domain/Domain/IntakeRounds/IntakeRound.cs \
+  src/Herring.Domain/Domain/Candidates/Candidate.cs \
+  src/Herring.Domain/Domain/Candidates/CandidateReviewTransitions.cs \
+  src/Herring.Domain/Domain/Candidates/CandidateHireOutcomeTransitions.cs \
+  src/Herring.Domain/Domain/Candidates/CandidatePromotionRules.cs \
+  src/Herring.Application/Features/Shared/VacancyWrite.cs \
+  src/Herring.Application/Features/Shared/RoundWrite.cs \
+  src/Herring.Application/Features/Shared/ActiveRoundScreeningRefresher.cs \
+  src/Herring.Application/Features/ScreeningRules/Upsert/UpsertScreeningRulesCommandHandler.cs \
+  src/Herring.Application/Features/ScreeningRules/Preview/PreviewScreeningRulesQueryHandler.cs \
+  src/Herring.Application/Features/Candidates/PromoteCandidates/PromoteCandidatesCommandHandler.cs \
+  src/Herring.Application/Features/Candidates/Delete/DeleteCandidateCommandHandler.cs \
+  src/Herring.Application/Features/Vacancies/VacancyProgress.cs \
+  src/Herring.Application/Features/Candidates/Shared/CandidateListReader.cs \
+  src/Herring.Client/src/features/candidates/format.ts
 ```
 
 Specific functions mapped 1-to-1 in `VacancyLifecycle.tla`:
@@ -56,7 +56,7 @@ Specific functions mapped 1-to-1 in `VacancyLifecycle.tla`:
 | `DeleteCandidate` | `DeleteCandidateCommandHandler.Handle`, `Vacancy.EnsureCanRemoveCandidate` |
 | `ImportFormCandidate` | `ImportFormCommandHandler.Handle`, `FormImportPipeline.AddNewCandidate`, `Vacancy.EnsureCanReceiveCandidateImport` |
 | `VacancyProgressActiveHires` | `VacancyProgress.GetSummariesAsync`, `VacancyProgress.GetDetailsAsync` |
-| `CandidateListVisibleHired` | `CandidateListReader.ReadAsync` (plus `contactability()` in `src/hr-sat.Client/src/features/candidates/format.ts`) |
+| `CandidateListVisibleHired` | `CandidateListReader.ReadAsync` (plus `contactability()` in `src/Herring.Client/src/features/candidates/format.ts`) |
 
 ## Verified properties
 
@@ -95,7 +95,7 @@ None. All 9 invariants (`TypeOK`, `AtMostOneActiveRound`, `ClosedRoundNeverReope
 Whenever `/statechart` reports a new invariant failure:
 
 1. Read the numbered shortest path in the `/statechart` report.
-2. Replay that exact sequence of commands step-by-step in a focused xUnit test using `TestDbContext` (`dotnet test tests/hr-sat.Tests/hr-sat.Tests.csproj --filter ...`) against the real handlers (`UpdateCandidateReviewCommandHandler`, `UpdateCandidateOutcomeCommandHandler`, `CloseIntakeRoundCommandHandler`, `CreateIntakeRoundCommandHandler`, `PromoteCandidatesCommandHandler`, `UpsertScreeningRulesCommandHandler`, `CloseVacancyCommandHandler`, `ReopenVacancyCommandHandler`, `DeleteCandidateCommandHandler`, `VacancyProgress`, `CandidateListReader`).
+2. Replay that exact sequence of commands step-by-step in a focused xUnit test using `TestDbContext` (`dotnet test tests/Herring.Tests/Herring.Tests.csproj --filter ...`) against the real handlers (`UpdateCandidateReviewCommandHandler`, `UpdateCandidateOutcomeCommandHandler`, `CloseIntakeRoundCommandHandler`, `CreateIntakeRoundCommandHandler`, `PromoteCandidatesCommandHandler`, `UpsertScreeningRulesCommandHandler`, `CloseVacancyCommandHandler`, `ReopenVacancyCommandHandler`, `DeleteCandidateCommandHandler`, `VacancyProgress`, `CandidateListReader`).
 3. **If the real code reproduces the failure:** it is a **real bug**. Report the counterexample in the code's terms and fix the code (or keep it reported as an open finding if you were not asked to fix it).
 4. **If the real code rejects one of the steps:** the TLA+ model omitted a guard that the real code enforces. Tighten the TLA+ action guard to match the exact C# guard, update the covered-code table in this `SKILL.md` if needed, and re-run `/statechart`.
 

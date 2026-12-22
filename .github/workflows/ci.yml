@@ -20,22 +20,22 @@ jobs:
         with:
           global-json-file: global.json
       - name: Restore and audit NuGet packages
-        run: dotnet restore hr-sat.slnx --force-evaluate
+        run: dotnet restore Herring.slnx --force-evaluate
       - name: Run backend tests
-        run: dotnet test tests/hr-sat.Tests/hr-sat.Tests.csproj --no-restore
+        run: dotnet test tests/Herring.Tests/Herring.Tests.csproj --no-restore
 
   client:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: src/hr-sat.Client
+        working-directory: src/Herring.Client
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
           cache: npm
-          cache-dependency-path: src/hr-sat.Client/package-lock.json
+          cache-dependency-path: src/Herring.Client/package-lock.json
       - name: Install dependencies
         run: npm ci
       - name: Audit npm packages

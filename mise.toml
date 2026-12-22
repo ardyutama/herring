@@ -16,7 +16,7 @@ if [ ! -s secrets/db_password.txt ]; then
 fi
 chmod 600 secrets/db_password.txt
 pw=$(tr -d '\r\n' < secrets/db_password.txt)
-dotnet user-secrets set "ConnectionStrings:Database" "Host=127.0.0.1;Port=5432;Database=hr_sat;Username=postgres;Password=${pw}" --project src/hr-sat.Web.Api >/dev/null
+dotnet user-secrets set "ConnectionStrings:Database" "Host=127.0.0.1;Port=5432;Database=herring;Username=postgres;Password=${pw}" --project src/Herring.Web.Api >/dev/null
 '''
 
 [tasks.db]
@@ -31,11 +31,11 @@ run = "docker compose stop"
 [tasks.api]
 description = "Start the ASP.NET Core Web API"
 depends = ["db"]
-run = "dotnet run --project src/hr-sat.Web.Api --launch-profile http"
+run = "dotnet run --project src/Herring.Web.Api --launch-profile http"
 
 [tasks.client]
 description = "Start the Vue 3 Vite dev server"
-dir = "src/hr-sat.Client"
+dir = "src/Herring.Client"
 run = ["[ -d node_modules ] || npm install", "npm run dev"]
 
 [tasks.dev]
@@ -46,6 +46,6 @@ depends = ["api", "client"]
 description = "Audit NuGet and npm dependencies for known vulnerabilities"
 run = '''
 set -eu
-dotnet restore hr-sat.slnx --force-evaluate
-npm --prefix src/hr-sat.Client run audit
+dotnet restore Herring.slnx --force-evaluate
+npm --prefix src/Herring.Client run audit
 '''
