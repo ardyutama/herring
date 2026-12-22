@@ -417,6 +417,7 @@ describe('ReviewView', () => {
     expect(wrapper.text()).toContain('1 / 5')
     expect(wrapper.find('button[aria-label="Previous page"] kbd').text()).toBe('Shift+←')
     expect(wrapper.find('button[aria-label="Next page"] kbd').text()).toBe('Shift+→')
+    expect(document.title).toBe('Jane Doe — Herring')
     wrapper.unmount()
   })
 
@@ -1615,6 +1616,7 @@ describe('ReviewView', () => {
     await flushPromises()
 
     expect(router.currentRoute.value.params.candidateId).toBe('2')
+    expect(document.title).toBe('Bob Builder — Herring')
     expect(findButton(wrapper, 'Prev').attributes('disabled')).toBeUndefined()
     expect(findButton(wrapper, 'Next').attributes('disabled')).toBeDefined()
 

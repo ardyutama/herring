@@ -27,6 +27,7 @@ import ScreeningRulesDialog from '@/features/screening/components/ScreeningRules
 import { useScreeningRules } from '@/features/screening/useScreeningRules'
 import { candidateFilterQuery } from '@/features/candidates/filter'
 import { problemMessage, problemMessageText } from '@/shared/problem-details'
+import { setDocumentTitle } from '@/shared/documentTitle'
 import { useActionDialog } from '@/shared/useActionDialog'
 import { useVacancyDetail } from '@/features/vacancy-detail/useVacancyDetail'
 import { useCloseVacancy } from '@/features/vacancy-detail/useCloseVacancy'
@@ -54,6 +55,16 @@ const vacancyId = toRef(props, 'id')
 
 // The leaf lifecycles, composed here — the view is the composition surface.
 const { vacancy, loadError, viewState, load } = useVacancyDetail(vacancyId)
+
+watch(
+  () => vacancy.value?.title,
+  (title) => {
+    if (title) {
+      setDocumentTitle(title)
+    }
+  },
+  { immediate: true },
+)
 
 const rounds = computed<VacancyRound[]>(() => vacancy.value?.rounds ?? [])
 // The composer's refresh announcement reaches the rounds flow lazily: it is

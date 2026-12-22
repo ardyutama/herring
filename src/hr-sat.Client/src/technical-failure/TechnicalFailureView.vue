@@ -1,7 +1,13 @@
 <script setup lang="ts">
+import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { setDocumentTitle } from '@/shared/documentTitle'
 
 const router = useRouter()
+
+onMounted(() => {
+  setDocumentTitle('Something went wrong')
+})
 
 function backToVacancies() {
   void router.push({ name: 'vacancy-list' })
