@@ -45,27 +45,31 @@ internal sealed class PreviewScreeningRulesQueryHandler(IApplicationDbContext db
             return EmptyPreview(ruleSet);
         }
 
-        var currentCells = await dbContext.Candidates
+        var activeCandidates = await dbContext.Candidates
             .AsNoTracking()
             .Where(candidate =>
                 candidate.IntakeRoundId == activeRoundId.Value &&
                 candidate.IntakeSource == CandidateIntakeSource.Form)
-            .Select(candidate => candidate.FormResponses
-                .Where(response => response.IsCurrent)
-                .Select(response => response.Cells)
-                .FirstOrDefault())
+            .Select(candidate => new
+            {
+                candidate.HireOutcome,
+                CurrentCells = candidate.FormResponses
+                    .Where(response => response.IsCurrent)
+                    .Select(response => response.Cells)
+                    .FirstOrDefault()
+            })
             .ToListAsync(cancellationToken);
 
         var perRuleCounts = new int[ruleSet.Rules.Count];
         var screenedOutCount = 0;
-        foreach (var cells in currentCells)
+        foreach (var candidate in activeCandidates)
         {
-            if (cells is null)
+            if (candidate.HireOutcome != CandidateHireOutcome.None || candidate.CurrentCells is null)
             {
                 continue;
             }
 
-            var fired = ruleSet.Evaluate(cells);
+            var fired = ruleSet.Evaluate(candidate.CurrentCells);
             if (fired.Count > 0)
             {
                 screenedOutCount++;
@@ -81,7 +85,7 @@ internal sealed class PreviewScreeningRulesQueryHandler(IApplicationDbContext db
             .ToArray();
 
         return new ScreeningRulesPreviewResponse(
-            currentCells.Count,
+            activeCandidates.Count,
             screenedOutCount,
             perRule);
     }

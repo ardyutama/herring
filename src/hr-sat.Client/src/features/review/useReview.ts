@@ -106,7 +106,10 @@ export function useReview(
     () => isRoundClosed.value || vacancy.value?.status === 'closed',
   )
   const canSetHireOutcome = computed(
-    () => vacancy.value?.status === 'open' && candidate.value?.reviewStatus === 'shortlisted',
+    () =>
+      vacancy.value?.status === 'open' &&
+      candidate.value?.reviewStatus === 'shortlisted' &&
+      !(candidate.value.screening?.screenedOut ?? false),
   )
 
   const viewState = computed<ReviewViewState>(() => {

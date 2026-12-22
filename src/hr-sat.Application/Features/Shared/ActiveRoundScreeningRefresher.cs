@@ -19,7 +19,8 @@ internal static class ActiveRoundScreeningRefresher
             .AsNoTracking()
             .Where(candidate =>
                 candidate.IntakeRoundId == roundId &&
-                candidate.IntakeSource == CandidateIntakeSource.Form)
+                candidate.IntakeSource == CandidateIntakeSource.Form &&
+                candidate.HireOutcome == CandidateHireOutcome.None)
             .Select(candidate => new
             {
                 candidate.Id,

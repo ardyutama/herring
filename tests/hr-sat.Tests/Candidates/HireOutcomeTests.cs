@@ -4,6 +4,9 @@ using hr_sat.Application.Features.Candidates.UpdateOutcome;
 using hr_sat.Application.Features.Candidates.UpdateReview;
 using hr_sat.Domain;
 using hr_sat.Domain.Candidates;
+using hr_sat.Domain.Candidates.FormResponses;
+using hr_sat.Domain.Vacancies;
+using hr_sat.Domain.Vacancies.FormLayouts;
 using Shouldly;
 using Xunit;
 
@@ -115,5 +118,69 @@ public sealed class HireOutcomeTests
             CancellationToken.None);
         list.Counts.Declined.ShouldBe(1);
         list.Counts.Shortlisted.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(CandidateHireOutcome.Hired)]
+    [InlineData(CandidateHireOutcome.Declined)]
+    public void SetHireOutcome_Should_RejectScreenedOutCandidate_WhenSettingAnOutcome(
+        CandidateHireOutcome outcome)
+    {
+        var importedAt = new DateTimeOffset(2026, 9, 19, 10, 0, 0, TimeSpan.Zero);
+        var candidate = Candidate.ImportForm(new CandidateFormImportData(1, importedAt)).Value;
+        candidate.ApplyScreening([new ScreeningRuleMatch(0, "Availability · equals \"no\"")]).ShouldBeTrue();
+        candidate.ApplyReview(CandidateReviewStatus.Shortlisted, null).IsSuccess.ShouldBeTrue();
+
+        var result = candidate.SetHireOutcome(outcome);
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error.ShouldBeOfType<ValidationError>()
+            .Errors["hireOutcome"]
+            .ShouldContain("A hire outcome cannot be set for a screened-out candidate.");
+        candidate.HireOutcome.ShouldBe(CandidateHireOutcome.None);
+    }
+
+    [Theory]
+    [InlineData(CandidateHireOutcome.Hired)]
+    [InlineData(CandidateHireOutcome.Runaway)]
+    [InlineData(CandidateHireOutcome.Declined)]
+    public void RefreshScreening_Should_LeaveDecidedHireOutcomeUnscreened_WhenRulesMatch(
+        CandidateHireOutcome recordedOutcome)
+    {
+        var importedAt = new DateTimeOffset(2026, 9, 19, 10, 0, 0, TimeSpan.Zero);
+        var layout = FormLayout.Create(
+            1,
+            ["Timestamp", "Name", "Email", "Availability"],
+            new FormLayoutDefinition([
+                new FormLayoutColumn(1, FormLayoutRole.Name, null),
+                new FormLayoutColumn(2, FormLayoutRole.ContactEmail, null),
+                new FormLayoutColumn(3, null, "Availability")
+            ])).Value;
+        var ruleSet = ScreeningRuleSet.Create(
+            1,
+            layout,
+            new ScreeningRuleDefinition([new ScreeningRule(3, ScreeningOperator.Equals, "no")])).Value;
+
+        var candidate = Candidate.ImportForm(new CandidateFormImportData(1, importedAt)).Value;
+        candidate.AddFormResponse(
+            new CandidateFormResponseData(
+                ["2026-09-19T10:00:00Z", "Alex", "alex@example.com", "No"],
+                "2026-09-19T10:00:00Z",
+                importedAt,
+                "alex@example.com",
+                importedAt),
+            currentResponse: null,
+            isResubmitted: false).IsSuccess.ShouldBeTrue();
+        candidate.ApplyReview(CandidateReviewStatus.Shortlisted, null).IsSuccess.ShouldBeTrue();
+        if (recordedOutcome == CandidateHireOutcome.Runaway)
+        {
+            candidate.SetHireOutcome(CandidateHireOutcome.Hired).IsSuccess.ShouldBeTrue();
+        }
+
+        candidate.SetHireOutcome(recordedOutcome).IsSuccess.ShouldBeTrue();
+
+        candidate.RefreshScreening(layout, ruleSet).ShouldBeFalse();
+        candidate.ScreenedOut.ShouldBeFalse();
+        candidate.FiredRules.ShouldBeEmpty();
     }
 }

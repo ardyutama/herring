@@ -58,10 +58,10 @@ internal sealed class TestDbContext : DbContext, IApplicationDbContext
     {
         var dateTimeOffsetConverter = new ValueConverter<DateTimeOffset, DateTime>(
             value => value.UtcDateTime,
-            value => new DateTimeOffset(value));
+            value => new DateTimeOffset(value, TimeSpan.Zero));
         var nullableDateTimeOffsetConverter = new ValueConverter<DateTimeOffset?, DateTime?>(
             value => value.HasValue ? value.Value.UtcDateTime : null,
-            value => value.HasValue ? new DateTimeOffset(value.Value) : null);
+            value => value.HasValue ? new DateTimeOffset(value.Value, TimeSpan.Zero) : null);
 
         modelBuilder.Entity<Vacancy>(entity =>
         {

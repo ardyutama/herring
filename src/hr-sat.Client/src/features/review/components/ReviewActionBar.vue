@@ -36,6 +36,7 @@ const props = withDefaults(
     reviewStatus: CandidateReviewStatus
     hireOutcome: CandidateHireOutcome
     canSetOutcome: boolean
+    screenedOut?: boolean
     isRoundClosed: boolean
     vacancyClosed: boolean
     canPrev: boolean
@@ -46,7 +47,14 @@ const props = withDefaults(
     outcomeError?: string | null
     editingMode?: boolean
   }>(),
-  { busy: false, error: null, outcomeBusy: false, outcomeError: null, editingMode: false },
+  {
+    screenedOut: false,
+    busy: false,
+    error: null,
+    outcomeBusy: false,
+    outcomeError: null,
+    editingMode: false,
+  },
 )
 
 const emit = defineEmits<{
@@ -178,7 +186,11 @@ const outcomeItems = computed<DropdownMenuItem[][]>(() => [
               :loading="outcomeBusy"
               :disabled="!canSetOutcome || busy"
               :aria-label="outcomeTriggerAriaLabel"
-              title="Hire outcome options"
+              :title="
+                screenedOut
+                  ? 'Adjust screening rules to resurface this candidate before recording a hire outcome.'
+                  : 'Hire outcome options'
+              "
             >
               <span>Hire outcome: {{ outcomeDisplayName }}</span>
             </UButton>

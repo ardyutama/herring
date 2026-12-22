@@ -82,3 +82,13 @@ paths query the stored columns through EF Core LINQ, retiring the raw PostgreSQL
 re-implementation and eliminating SQL-vs-C# whitespace divergence (`btrim` vs
 `string.IsNullOrWhiteSpace`). Live evaluation remains only in screening-rule preview
 against a prospective rule set.
+
+**Amendment (2026-12-22):** candidates with a recorded `HireOutcome` (`Hired`, `Runaway`,
+or `Declined`) are exempt from screening rules, and screened-out candidates cannot receive
+a `HireOutcome` until rule edits resurface them. `Candidate.IsScreeningEligible` enforces
+the exemption on domain screening mutations, `ActiveRoundScreeningRefresher` skips
+candidates with a recorded `HireOutcome` when rules change, and
+`PreviewScreeningRulesQueryHandler` excludes them from prospective screened-out counts
+while keeping them in the active-round total. Because a hired candidate can never be
+`ScreenedOut`, `VacancyProgress.ActiveHires` and `CandidateListReader.Counts.Hired` stay
+identical across all reachable states.

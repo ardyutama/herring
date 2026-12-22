@@ -1371,6 +1371,37 @@ describe('ReviewView', () => {
     },
   )
 
+  it('domain: a screened-out shortlisted candidate locks hire outcomes and outcome shortcuts', async () => {
+    const { requests } = stubApi({
+      details: {
+        1: candidateDetails(1, {
+          reviewStatus: 'shortlisted',
+          screening: {
+            screenedOut: true,
+            firedRules: [{ index: 0, display: 'Availability · equals "no"' }],
+          },
+        }),
+      },
+    })
+    const { wrapper } = await mountReview()
+    await flushPromises()
+
+    const outcomeTrigger = wrapper.find('button[aria-label="Hire outcome: Bench"]')
+    expect(outcomeTrigger.exists()).toBe(true)
+    expect(outcomeTrigger.attributes('disabled')).toBeDefined()
+    expect(outcomeTrigger.attributes('title')).toBe(
+      'Adjust screening rules to resurface this candidate before recording a hire outcome.',
+    )
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', shiftKey: true }))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', shiftKey: true }))
+    await flushPromises()
+
+    expect(requests.filter((request) => request.url.endsWith('/outcome'))).toHaveLength(0)
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+    wrapper.unmount()
+  })
+
   it('US-18: HR explicitly saves notes and sees a Saving… to Saved whisper', async () => {
     let resolveNotes: ((response: Response) => void) | undefined
     const notesGate = new Promise<Response>((resolve) => {

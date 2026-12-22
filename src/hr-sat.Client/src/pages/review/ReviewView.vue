@@ -472,6 +472,7 @@ watch(outcomeDialogOpen, (open) => {
       :review-status="candidate.reviewStatus"
       :hire-outcome="candidate.hireOutcome"
       :can-set-outcome="canSetHireOutcome"
+      :screened-out="candidate.screening?.screenedOut ?? false"
       :is-round-closed="isRoundClosed"
       :vacancy-closed="vacancy.status === 'closed'"
       :can-prev="previousCandidateId !== null"
