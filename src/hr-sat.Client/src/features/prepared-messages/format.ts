@@ -26,12 +26,15 @@ export interface PreparedSummaryParts {
 }
 
 export function mailtoHref(to: string, subject: string, body: string): string {
+  const safeTo = encodeURIComponent(to.trim()).replace(/%40/gi, '@')
   const encodedBody = encodeURIComponent(body.replace(/\r\n/g, '\n')).replace(/%0A/g, '%0D%0A')
-  return `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodedBody}`
+  return `mailto:${safeTo}?subject=${encodeURIComponent(subject)}&body=${encodedBody}`
 }
 
 export function clipboardText(to: string, subject: string, body: string): string {
-  return `To: ${to}\nSubject: ${subject}\n\n${body}`
+  const safeTo = to.replace(/[\r\n]+/g, ' ').trim()
+  const safeSubject = subject.replace(/[\r\n]+/g, ' ').trim()
+  return `To: ${safeTo}\nSubject: ${safeSubject}\n\n${body}`
 }
 
 export function filterCandidatesByAudience(

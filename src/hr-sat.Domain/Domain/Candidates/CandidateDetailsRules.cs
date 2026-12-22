@@ -22,6 +22,10 @@ internal static class CandidateDetailsRules
         {
             errors["contactEmail"] = ["Email must contain between 1 and 320 characters after trimming."];
         }
+        else if (!CandidateFormIdentity.IsEmailKey(contactEmailValue))
+        {
+            errors["contactEmail"] = ["Email must be a valid email address."];
+        }
 
         if (!TryNormalizeOptional(contactPhone, 100, out var contactPhoneValue))
         {

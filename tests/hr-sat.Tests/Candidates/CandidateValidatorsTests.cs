@@ -101,6 +101,22 @@ public sealed class CandidateValidatorsTests
             .ShouldBe("Email must be a valid email address.");
     }
 
+    [Theory]
+    [InlineData("applicant@example.com?bcc=evil@attacker.com")]
+    [InlineData("applicant@example.com,evil@attacker.com")]
+    [InlineData("applicant@example.com#frag")]
+    public void US_17_update_candidate_details_rejects_mailto_injection_characters_in_email(string craftedEmail)
+    {
+        var result = new UpdateCandidateDetailsCommandValidator()
+            .Validate(new UpdateCandidateDetailsCommand(1, 1, 1, "Candidate", craftedEmail));
+
+        result.IsValid.ShouldBeFalse();
+        result.Errors.Single(error =>
+                error.PropertyName == nameof(UpdateCandidateDetailsCommand.ContactEmail))
+            .ErrorMessage
+            .ShouldBe("Email must be a valid email address.");
+    }
+
     [Fact]
     public void US_17_update_candidate_details_enforces_command_length_limits()
     {

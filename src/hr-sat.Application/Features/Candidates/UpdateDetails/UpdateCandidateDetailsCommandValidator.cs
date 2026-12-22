@@ -1,4 +1,5 @@
 using FluentValidation;
+using hr_sat.Domain.Candidates.FormResponses;
 
 namespace hr_sat.Application.Features.Candidates.UpdateDetails;
 
@@ -20,7 +21,7 @@ public sealed class UpdateCandidateDetailsCommandValidator
             .NotEmpty()
             .WithMessage("Email is required.")
             .MaximumLength(320)
-            .EmailAddress()
+            .Must(CandidateFormIdentity.IsEmailKey)
             .WithMessage("Email must be a valid email address.");
         RuleFor(command => command.ContactPhone)
             .MaximumLength(100)

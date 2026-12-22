@@ -224,6 +224,41 @@ public sealed class ImportCandidatesTests(ApiFactory factory) : IClassFixture<Ap
         Assert.Contains("files", problem.Errors.Keys);
     }
 
+    [Fact]
+    public async Task Importing_eml_sanitizes_non_pdf_attachment_extensions_and_serves_nosniff()
+    {
+        using var client = factory.CreateClient();
+        var (vacancyLocation, roundId) = await CreateVacancyAsync(client);
+        var pdfBytes = Encoding.ASCII.GetBytes("%PDF-1.7\nSafe bytes\n%%EOF");
+        using var form = new MultipartFormDataContent();
+        AddFile(
+            form,
+            CreateEml(
+                "Crafted Applicant",
+                "crafted@example.com",
+                "Crafted attachment",
+                "See attachment.",
+                ("C:\\\\temp\\\\resume.hta", pdfBytes),
+                ("../../cover-letter.html", pdfBytes)),
+            "crafted.eml");
+
+        var importResponse = await client.PostAsync($"{vacancyLocation}/rounds/{roundId}/candidates/import", form);
+
+        Assert.Equal(HttpStatusCode.OK, importResponse.StatusCode);
+        var import = await importResponse.Content.ReadFromJsonAsync<ImportResponse>();
+        Assert.NotNull(import);
+        var candidate = Assert.Single(import.Results).Candidate;
+        Assert.NotNull(candidate);
+        Assert.Equal(["resume.pdf", "cover-letter.pdf"], candidate.Documents.Select(doc => doc.OriginalFilename));
+        var document = candidate.Documents[0];
+
+        using var download = await client.GetAsync(document.DownloadUrl);
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        Assert.Equal("application/pdf", download.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("resume.pdf", download.Content.Headers.ContentDisposition?.FileName);
+        Assert.Equal("nosniff", download.Headers.GetValues("X-Content-Type-Options").Single());
+    }
+
     private static async Task<(string Location, long RoundId)> CreateVacancyAsync(HttpClient client)
     {
         var response = await client.PostAsJsonAsync("/api/vacancies", new
