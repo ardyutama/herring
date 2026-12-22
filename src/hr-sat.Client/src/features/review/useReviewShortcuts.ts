@@ -145,17 +145,32 @@ export function useReviewShortcuts(options: UseReviewShortcutsOptions) {
         }
       },
       S: (event) => {
-        if (isArmed(event) && !busy.value && !options.reviewReadOnly.value) {
+        if (
+          isArmed(event) &&
+          !busy.value &&
+          !options.reviewReadOnly.value &&
+          options.hireOutcome.value === 'none'
+        ) {
           void options.onDecide('shortlisted')
         }
       },
       F: (event) => {
-        if (isArmed(event) && !busy.value && !options.reviewReadOnly.value) {
+        if (
+          isArmed(event) &&
+          !busy.value &&
+          !options.reviewReadOnly.value &&
+          options.hireOutcome.value === 'none'
+        ) {
           void options.onDecide('flagged')
         }
       },
       R: (event) => {
-        if (isArmed(event) && !busy.value && !options.reviewReadOnly.value) {
+        if (
+          isArmed(event) &&
+          !busy.value &&
+          !options.reviewReadOnly.value &&
+          options.hireOutcome.value === 'none'
+        ) {
           void options.onDecide('rejected')
         }
       },

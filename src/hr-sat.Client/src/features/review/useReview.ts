@@ -472,7 +472,7 @@ export function useReview(
    */
   async function decide(status: CandidateReviewStatus): Promise<ReviewDecisionResult> {
     const current = candidate.value
-    if (!current || isSwitchingCandidate.value || deciding.value) {
+    if (!current || isSwitchingCandidate.value || deciding.value || current.hireOutcome !== 'none') {
       return { applied: false, nextCandidateId: null }
     }
     const nextCandidateAfterDecision = nextCandidateId.value

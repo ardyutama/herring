@@ -1319,6 +1319,58 @@ describe('ReviewView', () => {
     declinedView.wrapper.unmount()
   })
 
+  it.each(['declined', 'hired'] as const)(
+    'domain: a recorded %s hire outcome locks review decisions until cleared',
+    async (hireOutcome) => {
+      const { requests } = stubApi({
+        details: {
+          1: candidateDetails(1, { reviewStatus: 'shortlisted', hireOutcome }),
+        },
+      })
+      const { wrapper } = await mountReview()
+      await flushPromises()
+
+      for (const label of ['Shortlist', 'Flag', 'Reject']) {
+        const button = findButton(wrapper, label)
+        expect(button.attributes('disabled')).toBeDefined()
+        expect(button.attributes('title')).toBe(
+          'Clear the hire outcome before changing review status.',
+        )
+      }
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f' }))
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r' }))
+      await flushPromises()
+      expect(requests.filter((request) => request.url.endsWith('/review'))).toHaveLength(0)
+
+      const notesField = wrapper.find('textarea[aria-label="Candidate notes"]')
+      expect(notesField.exists()).toBe(true)
+      expect(notesField.attributes('readonly')).toBeUndefined()
+      const editDetailsButton = wrapper.find('button[aria-label="Edit candidate details"]')
+      expect(editDetailsButton.exists()).toBe(true)
+      expect(editDetailsButton.attributes('disabled')).toBeUndefined()
+
+      const outcomeTrigger = wrapper.find('button[aria-label^="Hire outcome:"]')
+      expect(outcomeTrigger.exists()).toBe(true)
+      expect(outcomeTrigger.attributes('disabled')).toBeUndefined()
+
+      await openOutcomeMenu(wrapper)
+      await findMenuItem('Clear outcome').trigger('click')
+      await flushPromises()
+
+      expect(requests.filter((request) => request.url.endsWith('/outcome')).at(-1)?.body).toEqual({
+        outcome: 'none',
+      })
+      for (const label of ['Shortlist', 'Flag', 'Reject']) {
+        const button = findButton(wrapper, label)
+        expect(button.attributes('disabled')).toBeUndefined()
+        expect(button.attributes('title')).toBeUndefined()
+      }
+
+      wrapper.unmount()
+    },
+  )
+
   it('US-18: HR explicitly saves notes and sees a Saving… to Saved whisper', async () => {
     let resolveNotes: ((response: Response) => void) | undefined
     const notesGate = new Promise<Response>((resolve) => {
@@ -1687,7 +1739,7 @@ describe('ReviewView', () => {
             status: 400,
             errors: {
               reviewStatus: [
-                'Review status cannot change while the hire outcome is hired or runaway.',
+                'Review status cannot change while a hire outcome is recorded.',
               ],
             },
             traceId: '00-a2de65ca9fb16c00d2070d62c0f7cd9d-bb2c5cd40d4cf8f2-00',
@@ -1707,7 +1759,7 @@ describe('ReviewView', () => {
         expect.objectContaining({
           title: "That change isn't allowed",
           description:
-            'Review status cannot change while the hire outcome is hired or runaway.',
+            'Review status cannot change while a hire outcome is recorded.',
           color: 'warning',
         }),
       )

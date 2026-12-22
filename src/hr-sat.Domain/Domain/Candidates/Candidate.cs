@@ -201,11 +201,11 @@ public sealed class Candidate : Entity
 
     internal Result ApplyReview(CandidateReviewStatus status, string? notes)
     {
-        if (HireOutcome is CandidateHireOutcome.Hired or CandidateHireOutcome.Runaway)
+        if (HireOutcome != CandidateHireOutcome.None)
         {
             return CandidateErrors.Invalid(new Dictionary<string, string[]>
             {
-                ["reviewStatus"] = ["Review status cannot change while the hire outcome is hired or runaway."]
+                ["reviewStatus"] = ["Review status cannot change while a hire outcome is recorded."]
             });
         }
 
