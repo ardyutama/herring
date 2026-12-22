@@ -1,6 +1,6 @@
 # Vue Client Development
 
-This guide applies to every change under `src/hr-sat.Client/`. The living client rules are
+This guide applies to every change under `src/Herring.Client/`. The living client rules are
 owned by [`.agents/skills/vue-feature-slices/SKILL.md`](../../.agents/skills/vue-feature-slices/SKILL.md)
 (ADR-0011); this guide is a thin pointer carrying only the workflow below and the
 repo-specific deltas the skill does not. UI decisions are recorded in ADR-0007 (Nuxt UI)
@@ -32,11 +32,10 @@ discipline, API/routing, and the placement test are owned by
 [`.agents/skills/vue-feature-slices/SKILL.md`](../../.agents/skills/vue-feature-slices/SKILL.md)
 (ADR-0011). This section carries only the repo-specific deltas the skill does not.
 
-- Use `Herring` as the user-facing product brand for UI copy, icons, public documentation,
-  API reference titles, and future desktop installers and data paths. Keep `hr-sat` as the
-  internal repository, project, and namespace prefix (`hr-sat.slnx`, `src/hr-sat.*`,
-  `hr_sat.*`).
-- Keep the project name `hr-sat.Client` with PascalCase `Client`; use kebab-case for client
+- Use `Herring` as both the user-facing product brand and the internal solution, project,
+  and namespace prefix (`Herring.slnx`, `src/Herring.*`, `tests/Herring.Tests`,
+  `Herring.*`).
+- Keep the project name `Herring.Client` with PascalCase `Client`; use kebab-case for client
   feature and page directories and PascalCase for Vue component filenames.
 - UI and styling: Nuxt UI v4 is the component source of truth and Tailwind CSS v4 the
   styling system — import `U*` components directly, compose from Nuxt UI primitives, use
@@ -46,7 +45,7 @@ discipline, API/routing, and the placement test are owned by
 - Form validation uses `<UForm :schema>` with Zod schemas kept in the feature's
   `validation.ts` (ADR-0007, amended).
 - Oxlint is the sole client linter; type checking stays with `vue-tsc`. Use the scripts in
-  `hr-sat.Client/package.json` for lint, type-check, test, and build; do not add a second
+  `Herring.Client/package.json` for lint, type-check, test, and build; do not add a second
   lint stack without revisiting ADR 0001.
 - Pages compose feature leaves directly; a page composer is admitted only for cross-flow
   coordination and re-exports nothing it does not coordinate. See the pack's
@@ -61,7 +60,7 @@ discipline, API/routing, and the placement test are owned by
 - Flex scroll containers with `UAlert`: Nuxt UI's `UAlert` sets `overflow-hidden` on its
   root and collapses under flex shrink. Add `class="shrink-0"` to any `UAlert` rendered
   inside a `flex-col` container.
-- Automated boundary enforcement: `src/hr-sat.Client/src/architecture.spec.ts` runs with
+- Automated boundary enforcement: `src/Herring.Client/src/architecture.spec.ts` runs with
   `npm run test` and fails on feature-to-page imports, production sibling-internal imports,
   `App*` wrappers or `src/shared/ui/`, and `wrapper.vm` or snapshot assertions in specs.
 

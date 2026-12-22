@@ -12,7 +12,7 @@ Standing process decisions for this repository. Read this file before planning o
 Work every ticket in this order:
 
 1. **Backend slice.** Implement the domain model, EF Core migration if needed, Application command or query, validator, handler, and Web API endpoint.
-2. **Frontend feature folder.** Implement the Vue feature under `src/hr-sat.Client/src/features/<feature>/` and wire it into its route page under `src/hr-sat.Client/src/pages/<page>/`.
+2. **Frontend feature folder.** Implement the Vue feature under `src/Herring.Client/src/features/<feature>/` and wire it into its route page under `src/Herring.Client/src/pages/<page>/`.
 3. **Tests.** Write backend and client seam tests after implementation in the same ticket.
 
 ## Testing stance
@@ -22,10 +22,10 @@ Work every ticket in this order:
 
 ## Architecture posture
 
-- **Backend:** ASP.NET Core 10 monolith with Vertical Slice Architecture over Clean Architecture layers (`src/hr-sat.{Domain,Application,Infrastructure,Web.Api}`).
+- **Backend:** ASP.NET Core 11 monolith with Vertical Slice Architecture over Clean Architecture layers (`src/Herring.{Domain,Application,Infrastructure,Web.Api}`).
 - **Frontend:** Vue 3 SPA with feature-first slices owned by `.agents/skills/vue-feature-slices/SKILL.md` (ADR-0011).
 - **Local run:** `mise run dev` starts PostgreSQL 18 (`compose.yml` with local Docker secrets), the Web API, and the Vite client.
-- **Verification:** `dotnet test tests/hr-sat.Tests/hr-sat.Tests.csproj` on the server; `npm run lint`, `npm run type-check`, `npm run test`, and `npm run build` in `src/hr-sat.Client/`.
+- **Verification:** `dotnet test tests/Herring.Tests/Herring.Tests.csproj` on the server; `npm run lint`, `npm run type-check`, `npm run test`, and `npm run build` in `src/Herring.Client/`.
 
 ## Sources of truth
 

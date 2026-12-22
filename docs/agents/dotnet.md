@@ -34,25 +34,24 @@ The backend is an ASP.NET Core monolith on Clean Architecture layers with vertic
 use cases (full conventions live in the `add-feature` and `add-entity` skills):
 
 ```text
-src/hr-sat.Domain/          entities, {Entity}Errors catalogs, shared domain helpers
-                            (including EnumParsing), domain-event base types; references
-                            no outer layer
-src/hr-sat.Application/     one folder per use case under Features/{Feature}/{UseCase}/:
-                            command or query, handler, validator, response DTO; data
-                            access only through IApplicationDbContext
-src/hr-sat.Infrastructure/  AppDbContext, EF configurations, migrations, file storage,
-                            seed data
-src/hr-sat.Web.Api/         composition root plus minimal-API endpoints mirrored per use
-                            case under Endpoints/{Feature}/{UseCase}/
+src/Herring.Domain/          entities, {Entity}Errors catalogs, shared domain helpers
+                             (including EnumParsing), domain-event base types; references
+                             no outer layer
+src/Herring.Application/     one folder per use case under Features/{Feature}/{UseCase}/:
+                             command or query, handler, validator, response DTO; data
+                             access only through IApplicationDbContext
+src/Herring.Infrastructure/  AppDbContext, EF configurations, migrations, file storage,
+                             seed data
+src/Herring.Web.Api/         composition root plus minimal-API endpoints mirrored per use
+                             case under Endpoints/{Feature}/{UseCase}/
 ```
 
 ### Naming and placement
 
-- Use `Herring` as the user-facing product brand for UI copy, icons, public documentation,
-  API reference titles, and future desktop installers and data paths. Keep `hr-sat` as the
-  internal repository, project, and namespace prefix (`hr-sat.slnx`, `src/hr-sat.*`,
-  `hr_sat.*`).
-- Keep product project names in the `hr-sat.{Module}` form, including `hr-sat.Client`.
+- Use `Herring` as both the user-facing product brand and the internal solution, project,
+  and namespace prefix (`Herring.slnx`, `src/Herring.*`, `tests/Herring.Tests`,
+  `Herring.*`).
+- Keep product project names in the `Herring.{Module}` form, including `Herring.Client`.
 - Place product projects under `src/` and test projects under `tests/`.
 - Name backend feature folders with plural domain nouns from `CONTEXT.md`, use-case
   folders under `Features/{Feature}/{UseCase}/`, and endpoint files under
@@ -115,8 +114,8 @@ file shapes; finish with `dotnet build` and `dotnet test` green.
   catalog).
 - Entities are `sealed`, inherit `Entity`, and hold foreign-key ids rather than navigation
   properties; relationships are configured in EF Core configurations under
-  `src/hr-sat.Infrastructure/Infrastructure/Configurations/`.
-- Keep persistence concerns in `src/hr-sat.Infrastructure/`. Do not make database shape
+  `src/Herring.Infrastructure/Infrastructure/Configurations/`.
+- Keep persistence concerns in `src/Herring.Infrastructure/`. Do not make database shape
   the domain model unless the domain requires that shape.
 - Treat `Vacancy`, `Vacancy Requirement`, `Vacancy Status`, and the other terms in
   `CONTEXT.md` as scoped domain concepts. Do not silently introduce global candidate or
@@ -140,9 +139,9 @@ file shapes; finish with `dotnet build` and `dotnet test` green.
   lifecycle) stay in the domain. Translate expected validation failures into stable
   client-visible problem responses.
 - Parse boundary enum strings exclusively through `EnumParsing.TryParseDefined<TEnum>`
-  (`src/hr-sat.Domain/Domain/EnumParsing.cs`), which matches defined member names only and
+  (`src/Herring.Domain/Domain/EnumParsing.cs`), which matches defined member names only and
   rejects bare numbers like `"1"` or `"99"`. Direct `Enum.Parse` and `Enum.TryParse` in
-  `hr-sat.Application` and `hr-sat.Web.Api` fail `SliceArchitectureTests`.
+  `Herring.Application` and `Herring.Web.Api` fail `SliceArchitectureTests`.
 - Tag every endpoint with `WithTags(...)` and name every route with `WithName(...)`. Route
   names become the OpenAPI operation IDs in Scalar docs. Enforced by
   `SliceArchitectureTests`.
@@ -179,7 +178,7 @@ not defaults. Apply query guidance to PostgreSQL/Npgsql rather than copying prov
 specific SQL Server examples from a playbook.
 
 Schema changes ship as `dotnet ef` migrations under
-`src/hr-sat.Infrastructure/Migrations/` named `PascalCase_With_Underscores`.
+`src/Herring.Infrastructure/Migrations/` named `PascalCase_With_Underscores`.
 `Program.cs` runs `Database.Migrate()` on startup in Development, and Testcontainers tests
 replay all migrations from scratch on a clean PostgreSQL 18 database. Never use
 `EnsureCreated()`.
@@ -274,5 +273,5 @@ the layer and slice structure, every new domain term uses `CONTEXT.md`, every co
 a FluentValidation validator, every expected failure uses an `{Entity}Errors` factory,
 boundary enum parsing uses `EnumParsing.TryParseDefined<TEnum>`, every async I/O path
 propagates cancellation, every read query has an intentional tracking and projection
-shape, and `dotnet test tests/hr-sat.Tests/hr-sat.Tests.csproj` passes (including
+shape, and `dotnet test tests/Herring.Tests/Herring.Tests.csproj` passes (including
 `SliceArchitectureTests`). Run the `ca-review` skill over the diff before handing off.

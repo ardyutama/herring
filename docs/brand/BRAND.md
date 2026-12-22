@@ -2,7 +2,7 @@
 
 Canonical brand identity, icon kit, lockups, and reference sketches for **Herring**, exported from Figma (`Herring Brand & Logo Exploration`, page `03 · Finalists — Dapper vs Signal (Green + Blue)`, finalized right-hand pair `22:366` and `22:295`).
 
-> **Integration note:** The Herring identity and Spring Green Lead semantic status palette are integrated into `src/hr-sat.Client/src/style.css`, client favicons in `src/hr-sat.Client/public/{favicon.ico,favicon.svg,apple-touch-icon.png}`, and the amended [`docs/adr/0008-client-design-language.md`](../adr/0008-client-design-language.md).
+> **Integration note:** The Herring identity and Spring Green Lead semantic status palette are integrated into `src/Herring.Client/src/style.css`, client favicons in `src/Herring.Client/public/{favicon.ico,favicon.svg,apple-touch-icon.png}`, and the amended [`docs/adr/0008-client-design-language.md`](../adr/0008-client-design-language.md).
 
 ---
 
@@ -54,7 +54,7 @@ Core brand and surface colors are published in machine-readable form in [`tokens
 
 ### App Semantic Mapping (Spring Green Lead)
 
-Application semantic status tokens are locked by the amended [`docs/adr/0008-client-design-language.md`](../adr/0008-client-design-language.md), implemented in `src/hr-sat.Client/src/style.css`, and published in [`tokens.json`](./tokens.json) and [`tokens.css`](./tokens.css).
+Application semantic status tokens are locked by the amended [`docs/adr/0008-client-design-language.md`](../adr/0008-client-design-language.md), implemented in `src/Herring.Client/src/style.css`, and published in [`tokens.json`](./tokens.json) and [`tokens.css`](./tokens.css).
 
 | Status | Background | Foreground | Solid Fill | Ink on Solid |
 | --- | --- | --- | --- | --- |

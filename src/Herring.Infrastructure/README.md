@@ -1,4 +1,4 @@
-# HR Swiss Army Tools
+# Herring
 
 ## Manual testing / demo data
 
@@ -16,8 +16,8 @@ Seeded names describe the scenario they represent. The fixture `bambang-riyanto-
 To reset the demo database to the known scenario set:
 
 ```powershell
-dotnet ef database drop --force --project src/hr-sat.Infrastructure --startup-project src/hr-sat.Web.Api
-dotnet run --project src/hr-sat.Web.Api
+dotnet ef database drop --force --project src/Herring.Infrastructure --startup-project src/Herring.Web.Api
+dotnet run --project src/Herring.Web.Api
 ```
 
-The REST Client walkthrough is in `src/hr-sat.Web.Api/hr-sat.Web.Api.http`. Scalar is available at `http://localhost:5086/scalar` while the API runs in Development.
+The REST Client walkthrough is in `src/Herring.Web.Api/Herring.Web.Api.http`. Scalar is available at `http://localhost:5086/scalar` while the API runs in Development.

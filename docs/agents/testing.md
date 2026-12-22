@@ -50,8 +50,8 @@ ticket touching any of them must land its Flow Test in the same ticket.
 Non-spine stories follow the traceability filter; reviewers judge per ticket.
 
 Structural conventions are enforced separately by
-`tests/hr-sat.Tests/Architecture/SliceArchitectureTests.cs` (backend) and
-`src/hr-sat.Client/src/architecture.spec.ts` (client).
+`tests/Herring.Tests/Architecture/SliceArchitectureTests.cs` (backend) and
+`src/Herring.Client/src/architecture.spec.ts` (client).
 
 ## Seams (unchanged)
 
