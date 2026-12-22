@@ -212,4 +212,35 @@ describe('App shell', () => {
     expect(activeRoundLink?.classList).not.toContain('text-white')
     expect(preparedMessagesLink?.classList).toContain('text-white')
   })
+
+  it('renders the canonical /favicon.svg mark in both desktop and mobile headers without inline SVGs', async () => {
+    const mounted = await mountAt(DETAIL_PATH)
+    wrapper = mounted.wrapper
+
+    const desktopBrandLink = desktopSidebar().querySelector('a[aria-label="Herring home"]')
+    expect(desktopBrandLink, 'desktop brand link').not.toBeNull()
+    const desktopLogo = desktopBrandLink?.querySelector('img')
+    const desktopSrc = desktopLogo?.getAttribute('src') ?? ''
+    expect(
+      desktopSrc === '/favicon.svg' || decodeURIComponent(desktopSrc).includes('herring-favicon-clip'),
+    ).toBe(true)
+    expect(desktopLogo?.getAttribute('width')).toBe('36')
+    expect(desktopLogo?.getAttribute('height')).toBe('36')
+    expect(desktopLogo?.getAttribute('alt')).toBe('')
+    expect(desktopLogo?.getAttribute('aria-hidden')).toBe('true')
+    expect(desktopBrandLink?.querySelector('svg')).toBeNull()
+
+    const mobileHeader = document.body.querySelector('header')
+    expect(mobileHeader, 'mobile header').not.toBeNull()
+    const mobileBrandLink = mobileHeader?.querySelector('a')
+    expect(mobileBrandLink, 'mobile brand link').not.toBeNull()
+    const mobileLogo = mobileBrandLink?.querySelector('img')
+    const mobileSrc = mobileLogo?.getAttribute('src') ?? ''
+    expect(mobileSrc).toBe(desktopSrc)
+    expect(mobileLogo?.getAttribute('width')).toBe('30')
+    expect(mobileLogo?.getAttribute('height')).toBe('30')
+    expect(mobileLogo?.getAttribute('alt')).toBe('')
+    expect(mobileLogo?.getAttribute('aria-hidden')).toBe('true')
+    expect(mobileBrandLink?.querySelector('svg')).toBeNull()
+  })
 })
