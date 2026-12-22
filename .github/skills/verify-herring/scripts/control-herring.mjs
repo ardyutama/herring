@@ -7,8 +7,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '../../../..')
-const RUNTIME_BASE = '/tmp/hr-sat-verify'
-const EVIDENCE_BASE = '/tmp/hr-sat-verify-evidence'
+const RUNTIME_BASE = '/tmp/herring-verify'
+const EVIDENCE_BASE = '/tmp/herring-verify-evidence'
 
 const SEEDED_VACANCIES = [
   'Field Technician — Surabaya',
@@ -225,7 +225,7 @@ async function cmdLaunch(flags) {
   const cdpPort = await getFreePort()
 
   const pgPassword = randomBytes(16).toString('hex')
-  const pgContainerName = `hr-sat-verify-${runId.replace(/[^a-zA-Z0-9_.-]/g, '-')}`
+  const pgContainerName = `herring-verify-${runId.replace(/[^a-zA-Z0-9_.-]/g, '-')}`
   const apiUrl = `http://127.0.0.1:${apiPort}`
   const uiUrl = `http://127.0.0.1:${uiPort}`
   const apiLog = path.join(runDir, 'api.log')
@@ -266,7 +266,7 @@ async function cmdLaunch(flags) {
         '-e',
         `POSTGRES_PASSWORD=${pgPassword}`,
         '-e',
-        'POSTGRES_DB=hr_sat',
+        'POSTGRES_DB=herring',
         'postgres:18-alpine',
       ],
       { encoding: 'utf8' },
@@ -285,7 +285,7 @@ async function cmdLaunch(flags) {
           '-U',
           'postgres',
           '-d',
-          'hr_sat',
+          'herring',
           '-tAc',
           'SELECT 1',
         ],
@@ -294,7 +294,7 @@ async function cmdLaunch(flags) {
       return ready.status === 0 && ready.stdout.trim() === '1'
     })
 
-    const clientDir = path.join(REPO_ROOT, 'src/hr-sat.Client')
+    const clientDir = path.join(REPO_ROOT, 'src/Herring.Client')
     if (!fs.existsSync(path.join(clientDir, 'node_modules/.bin/vite'))) {
       const install = spawnSync('npm', ['install'], {
         cwd: clientDir,
@@ -307,14 +307,14 @@ async function cmdLaunch(flags) {
 
     const build = spawnSync(
       'dotnet',
-      ['build', 'src/hr-sat.Web.Api/hr-sat.Web.Api.csproj', '--nologo', '-v', 'quiet'],
+      ['build', 'src/Herring.Web.Api/Herring.Web.Api.csproj', '--nologo', '-v', 'quiet'],
       { cwd: REPO_ROOT, encoding: 'utf8' },
     )
     if (build.status !== 0) {
       throw new Error(`dotnet build failed:\n${build.stdout}\n${build.stderr}`)
     }
 
-    const connStr = `Host=127.0.0.1;Port=${pgPort};Database=hr_sat;Username=postgres;Password=${pgPassword}`
+    const connStr = `Host=127.0.0.1;Port=${pgPort};Database=herring;Username=postgres;Password=${pgPassword}`
     state.apiPid = spawnDetached(
       'dotnet',
       [
@@ -322,7 +322,7 @@ async function cmdLaunch(flags) {
         '--no-build',
         '--no-launch-profile',
         '--project',
-        'src/hr-sat.Web.Api/hr-sat.Web.Api.csproj',
+        'src/Herring.Web.Api/Herring.Web.Api.csproj',
       ],
       {
         cwd: REPO_ROOT,
@@ -988,7 +988,7 @@ async function main() {
   if (!cmd || cmd === '--help' || cmd === '-h') {
     console.log(
       [
-        'Usage: control-hr-sat <command> [options]',
+        'Usage: control-herring <command> [options]',
         '',
         'Commands:',
         '  launch [--run <id>]                                 Start isolated Postgres 18, API, Vite client, and headless Chrome',

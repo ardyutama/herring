@@ -1,11 +1,11 @@
-# hr-sat verification map
+# Herring verification map
 
-This directory is the maintained source for verifying the user-facing behavior of `hr-sat`. Read this index before driving the app, then follow the matching feature file as the recipe.
+This directory is the maintained source for verifying the user-facing behavior of `Herring`. Read this index before driving the app, then follow the matching feature file as the recipe.
 
 ## Baseline preconditions
 
-- Launch an isolated run with `.github/skills/verify-hr-sat/scripts/control-hr-sat launch --run "$RUN_ID"`.
-- Run `.github/skills/verify-hr-sat/scripts/control-hr-sat doctor --run "$RUN_ID"` and require `ok: true` with matching `gitCommit`, live container, live API/UI/Chrome processes, and `vacancyCount >= 4`.
+- Launch an isolated run with `.github/skills/verify-herring/scripts/control-herring launch --run "$RUN_ID"`.
+- Run `.github/skills/verify-herring/scripts/control-herring doctor --run "$RUN_ID"` and require `ok: true` with matching `gitCommit`, live container, live API/UI/Chrome processes, and `vacancyCount >= 4`.
 - Seeded vacancies created automatically on startup by `AppDbContextSeeder.SeedAsync`:
   - `Field Technician — Surabaya` (Open, Round 1 open, 7 email candidates across New/Flagged/Shortlisted/Rejected + Maya Putri with no contact email + Joko Prasetyo with 2 PDFs, Shortlisted and Rejected email templates).
   - `Warehouse Supervisor — Bekasi` (Open, Round 1 closed with 4 candidates including promotable Dian Sutanto / Ayu Kusuma / Eko Pratama and non-promotable Rejected Fitri Lestari; Round 2 `"Returning applicants"` open with 2 candidates including returning applicant Ayu Kusuma; Shortlisted email template).
@@ -18,9 +18,9 @@ This directory is the maintained source for verifying the user-facing behavior o
 - Start every recipe from the baseline state unless its preconditions say otherwise.
 - Prefer ARIA roles and accessible names over CSS selectors or DOM positions.
 - Treat every command as literal and keep quoted labels unchanged.
-- Run all browser interactions through `.github/skills/verify-hr-sat/scripts/control-hr-sat browser ...`.
-- Use `.github/skills/verify-hr-sat/scripts/control-hr-sat api --run "$RUN_ID" --path ...` only as a read-only second view to verify stored persistence.
-- Store evidence under `/tmp/hr-sat-verify-evidence/$RUN_ID/<feature>/`. Cleanup removes runtime containers and scratch files, never evidence.
+- Run all browser interactions through `.github/skills/verify-herring/scripts/control-herring browser ...`.
+- Use `.github/skills/verify-herring/scripts/control-herring api --run "$RUN_ID" --path ...` only as a read-only second view to verify stored persistence.
+- Store evidence under `/tmp/herring-verify-evidence/$RUN_ID/<feature>/`. Cleanup removes runtime containers and scratch files, never evidence.
 
 ## Proof and skip reporting
 
@@ -36,7 +36,7 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 
 1. `Sub-features` lists short IDs with one line for each behavior.
 2. `How to get to it (user POV)` lists every user entry point.
-3. `Driving it with control-hr-sat` starts with `Preconditions:` and pairs each user action with an exact command and observable result.
+3. `Driving it with control-herring` starts with `Preconditions:` and pairs each user action with an exact command and observable result.
 4. `Gotchas` lists traps that can waste or invalidate a verification run.
 
 ## Features

@@ -15,12 +15,12 @@ Candidate import and screening let HR upload `.eml` files or a Google Forms `.cs
 - After at least one form CSV has been mapped, click `Screening rules` in the `Screening` card or the `Edit layout` icon button inside the `Form layout` card.
 - Toggle `Show screened out` in the candidate toolbar.
 
-## Driving it with control-hr-sat
+## Driving it with control-herring
 
 Preconditions:
 
-- Isolated run `$RUN_ID` is launched and `control-hr-sat doctor --run "$RUN_ID"` passes.
-- A temporary CSV fixture exists outside the repo, for example `/tmp/hr-sat-verify-sample.csv`:
+- Isolated run `$RUN_ID` is launched and `control-herring doctor --run "$RUN_ID"` passes.
+- A temporary CSV fixture exists outside the repo, for example `/tmp/herring-verify-sample.csv`:
   ```csv
   Timestamp,Full Name,Email Address,Willing to Relocate
   2026-09-16T10:00:00Z,Rina Kusuma,rina@example.com,No
@@ -29,33 +29,33 @@ Preconditions:
 - Seeded vacancy `Field Technician — Surabaya` has open Round 1 and no saved Form Layout yet.
 
 - **Open Import dialog.** Open `Field Technician — Surabaya` and choose `Import candidates`:
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser goto --run "$RUN_ID" --path /`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role link --name "Field Technician — Surabaya"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role button --name "Import candidates"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser wait --run "$RUN_ID" --text "Import candidates"`
-- **Upload CSV to trigger Guided Setup.** Attach `/tmp/hr-sat-verify-sample.csv` to the file input inside the drop zone:
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser upload --run "$RUN_ID" --file /tmp/hr-sat-verify-sample.csv`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser wait --run "$RUN_ID" --text "Set up the form layout to finish importing"`
-  The non-dismissible Guided Setup modal opens with `Import of "hr-sat-verify-sample.csv" is waiting.`.
+  - `.github/skills/verify-herring/scripts/control-herring browser goto --run "$RUN_ID" --path /`
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role link --name "Field Technician — Surabaya"`
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role button --name "Import candidates"`
+  - `.github/skills/verify-herring/scripts/control-herring browser wait --run "$RUN_ID" --text "Import candidates"`
+- **Upload CSV to trigger Guided Setup.** Attach `/tmp/herring-verify-sample.csv` to the file input inside the drop zone:
+  - `.github/skills/verify-herring/scripts/control-herring browser upload --run "$RUN_ID" --file /tmp/herring-verify-sample.csv`
+  - `.github/skills/verify-herring/scripts/control-herring browser wait --run "$RUN_ID" --text "Set up the form layout to finish importing"`
+  The non-dismissible Guided Setup modal opens with `Import of "herring-verify-sample.csv" is waiting.`.
 - **Bind required roles and save.** Bind `Name` to `1 · Full Name` and `Contact email` to `2 · Email Address`, then choose `Save layout & import`:
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role combobox --name "Name"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role option --name "1 · Full Name"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role combobox --name "Contact email"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role option --name "2 · Email Address"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role button --name "Save layout & import"`
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role combobox --name "Name"`
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role option --name "1 · Full Name"`
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role combobox --name "Contact email"`
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role option --name "2 · Email Address"`
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role button --name "Save layout & import"`
   Wait for `Hendra Wijaya` and `Rina Kusuma` to appear in the candidate list and for `Screening rules` to become enabled.
 - **Configure a screening rule.** Open `Screening rules`, click `Add rule`, select column `3 · Willing to Relocate`, operator `equals`, value `No`, verify the live preview reads `Would screen out 1 of 2 form candidates in the active round.`, and click `Save rules`:
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role button --name "Screening rules"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role button --name "Add rule"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role combobox --name "Rule 1 column"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role option --name "3 · Willing to Relocate"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser fill --run "$RUN_ID" --role textbox --name "Rule 1 value" --value "No"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser wait --run "$RUN_ID" --text "Would screen out 1 of 2 form candidates"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role button --name "Save rules"`
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role button --name "Screening rules"`
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role button --name "Add rule"`
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role combobox --name "Rule 1 column"`
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role option --name "3 · Willing to Relocate"`
+  - `.github/skills/verify-herring/scripts/control-herring browser fill --run "$RUN_ID" --role textbox --name "Rule 1 value" --value "No"`
+  - `.github/skills/verify-herring/scripts/control-herring browser wait --run "$RUN_ID" --text "Would screen out 1 of 2 form candidates"`
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role button --name "Save rules"`
 - **Verify screened-out toggle and proof.** Confirm `Rina Kusuma` is hidden from the default list while the screened-out badge reads `1`, then toggle `Show screened out`:
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role checkbox --name "Show screened out"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser wait --run "$RUN_ID" --text "Rina Kusuma"`
-  Confirm `Rina Kusuma` renders with a rule chip and no `Delete candidate` button. Capture ARIA snapshot and screenshot under `/tmp/hr-sat-verify-evidence/$RUN_ID/import-screening/`.
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role checkbox --name "Show screened out"`
+  - `.github/skills/verify-herring/scripts/control-herring browser wait --run "$RUN_ID" --text "Rina Kusuma"`
+  Confirm `Rina Kusuma` renders with a rule chip and no `Delete candidate` button. Capture ARIA snapshot and screenshot under `/tmp/herring-verify-evidence/$RUN_ID/import-screening/`.
 
 ## Gotchas
 

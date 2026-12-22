@@ -15,35 +15,35 @@ Intake rounds and promotion let HR close an active round permanently, open the n
 - Multi-round vacancies (`Warehouse Supervisor — Bekasi`) display the `Intake rounds` panel automatically; single-round vacancies show a `Manage rounds` header button.
 - When an active round and at least one closed round exist, click `Promote from…` above the active round's candidate table.
 
-## Driving it with control-hr-sat
+## Driving it with control-herring
 
 Preconditions:
 
-- Isolated run `$RUN_ID` is launched and `control-hr-sat doctor --run "$RUN_ID"` passes.
+- Isolated run `$RUN_ID` is launched and `control-herring doctor --run "$RUN_ID"` passes.
 - Seeded vacancy `Warehouse Supervisor — Bekasi` has closed Round 1 (4 candidates: Dian Sutanto `new`, Ayu Kusuma `flagged`, Eko Pratama `shortlisted`, Fitri Lestari `rejected`) and open Round 2 `Returning applicants` (2 candidates).
 
 - **Open multi-round vacancy.** Navigate to `/` and click `Warehouse Supervisor — Bekasi`:
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser goto --run "$RUN_ID" --path /`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role link --name "Warehouse Supervisor — Bekasi"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser wait --run "$RUN_ID" --text "Promote from…"`
+  - `.github/skills/verify-herring/scripts/control-herring browser goto --run "$RUN_ID" --path /`
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role link --name "Warehouse Supervisor — Bekasi"`
+  - `.github/skills/verify-herring/scripts/control-herring browser wait --run "$RUN_ID" --text "Promote from…"`
   The `Intake rounds` section shows Round 1 (`Closed`, `4 candidates`) and Round 2 `Returning applicants` (`Open`, `2 candidates`).
 - **Promote eligible candidate.** Click `Promote from…`, select `Promote Eko Pratama — Shortlisted`, and submit:
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role button --name "Promote from…"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser wait --run "$RUN_ID" --text "Eko Pratama — Shortlisted"`
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role button --name "Promote from…"`
+  - `.github/skills/verify-herring/scripts/control-herring browser wait --run "$RUN_ID" --text "Eko Pratama — Shortlisted"`
   Verify `Fitri Lestari — Rejected` does NOT appear in the promotable list (capture dialog snapshot first). Then check Eko Pratama and click `Promote selected`:
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role checkbox --name "Promote Eko Pratama — Shortlisted"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role button --name "Promote selected"`
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role checkbox --name "Promote Eko Pratama — Shortlisted"`
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role button --name "Promote selected"`
   Wait for `Eko Pratama — Shortlisted` to appear in Round 2's candidate table (`3 candidates` in Round 2, `3 candidates` in Round 1) with status `Shortlisted` and preserved note.
 - **Close active round and open next round.** On `Intake rounds`, click `Close Round 2 — Returning applicants`, confirm `Close round`, then click `New round`, fill `Round name` with `Third wave`, and click `Open round`:
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role button --name "Close Round 2"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role button --name "Close round" --exact`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role button --name "New round"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser fill --run "$RUN_ID" --role textbox --name "Round name" --value "Third wave"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser click --run "$RUN_ID" --role button --name "Open round"`
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role button --name "Close Round 2"`
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role button --name "Close round" --exact`
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role button --name "New round"`
+  - `.github/skills/verify-herring/scripts/control-herring browser fill --run "$RUN_ID" --role textbox --name "Round name" --value "Third wave"`
+  - `.github/skills/verify-herring/scripts/control-herring browser click --run "$RUN_ID" --role button --name "Open round"`
   Round 3 (`Third wave`) becomes the active `Open` round, and Round 2 is `Closed`.
 - **Proof.** Reload `/vacancies/:id` (or navigate from `/` back into `Warehouse Supervisor — Bekasi`), capture ARIA snapshot and screenshot, and confirm round states via `GET /api/vacancies`:
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser snapshot --run "$RUN_ID" --out "/tmp/hr-sat-verify-evidence/$RUN_ID/rounds/after-round3.aria.txt"`
-  - `.github/skills/verify-hr-sat/scripts/control-hr-sat browser screenshot --run "$RUN_ID" --out "/tmp/hr-sat-verify-evidence/$RUN_ID/rounds/after-round3.png"`
+  - `.github/skills/verify-herring/scripts/control-herring browser snapshot --run "$RUN_ID" --out "/tmp/herring-verify-evidence/$RUN_ID/rounds/after-round3.aria.txt"`
+  - `.github/skills/verify-herring/scripts/control-herring browser screenshot --run "$RUN_ID" --out "/tmp/herring-verify-evidence/$RUN_ID/rounds/after-round3.png"`
 
 ## Gotchas
 
