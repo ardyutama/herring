@@ -120,7 +120,7 @@ UpsertScreeningRules(newRule) ==
     /\ newRule /= screeningRule
     /\ screeningRule' = newRule
     /\ screenedOut' =
-        IF candRound /= 0 /\ roundState[candRound] = "open"
+        IF candRound /= 0 /\ roundState[candRound] = "open" /\ hireOutcome = "none"
         THEN (newRule = "screen_out")
         ELSE screenedOut
     /\ UNCHANGED <<vacancyStatus, roundState, candRound, reviewStatus, hireOutcome,
@@ -133,7 +133,7 @@ ReviewCandidate(newStatus) ==
     /\ roundState[candRound] = "open"
     /\ newStatus \in {"shortlisted", "flagged", "rejected"}
     /\ newStatus /= reviewStatus
-    /\ hireOutcome \notin {"hired", "runaway"}
+    /\ hireOutcome = "none"
     /\ reviewStatus' = newStatus
     /\ UNCHANGED <<vacancyStatus, screeningRule, roundState, candRound, hireOutcome, screenedOut,
                    invalidPromotion, deletedScreenedOut>>
@@ -144,7 +144,7 @@ SetHireOutcome(newOutcome) ==
     /\ candRound /= 0
     /\ newOutcome \in {"none", "hired", "runaway", "declined"}
     /\ newOutcome /= hireOutcome
-    /\ (newOutcome /= "none") => (reviewStatus = "shortlisted")
+    /\ (newOutcome /= "none") => (reviewStatus = "shortlisted" /\ ~screenedOut)
     /\ \/ newOutcome = "none"
        \/ (newOutcome = "hired" /\ hireOutcome \in {"none", "declined", "runaway"})
        \/ (newOutcome = "runaway" /\ hireOutcome = "hired")

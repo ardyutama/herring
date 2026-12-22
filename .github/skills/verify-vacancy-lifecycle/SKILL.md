@@ -9,18 +9,18 @@ This skill formally checks the cross-operation lifecycle invariants of `hr-sat` 
 
 ## Sync commit and covered code
 
-- **Sync commit:** `216de4571106ba43fc9f04ac70eeabd1d710e649`
+- **Sync commit:** `5a008bed95d5538a80bd308afd41ba1aa4d43b55`
 - **Model files (in this skill directory):**
-  - `VacancyLifecycle.tla` — TLA+ specification mirroring each command handler's exact guards and mutations
-  - `VacancyLifecycle.cfg` — TLC configuration (`MaxRounds = 2`, 9 invariants)
-  - `VacancyLifecycle.view.mjs` — Plain-English statechart view for `/statechart`
+  - `VacancyLifecycle.tla` is the comment-free TLA+ specification mirroring each command handler's exact guards and mutations.
+  - `VacancyLifecycle.cfg` is the TLC configuration (`MaxRounds = 2`, 9 invariants).
+  - `VacancyLifecycle.view.mjs` is the plain-English statechart view for `/statechart`.
 
 ### Covered source files and functions
 
 Check whether a change touches the verified model by running:
 
 ```sh
-git diff 216de4571106ba43fc9f04ac70eeabd1d710e649..HEAD -- \
+git diff 5a008bed95d5538a80bd308afd41ba1aa4d43b55..HEAD -- \
   src/hr-sat.Domain/Domain/Vacancies/Vacancy.cs \
   src/hr-sat.Domain/Domain/Vacancies/VacancyLifecycleRules.cs \
   src/hr-sat.Domain/Domain/Vacancies/VacancyRoundRules.cs \
@@ -34,6 +34,7 @@ git diff 216de4571106ba43fc9f04ac70eeabd1d710e649..HEAD -- \
   src/hr-sat.Application/Features/Shared/RoundWrite.cs \
   src/hr-sat.Application/Features/Shared/ActiveRoundScreeningRefresher.cs \
   src/hr-sat.Application/Features/ScreeningRules/Upsert/UpsertScreeningRulesCommandHandler.cs \
+  src/hr-sat.Application/Features/ScreeningRules/Preview/PreviewScreeningRulesQueryHandler.cs \
   src/hr-sat.Application/Features/Candidates/PromoteCandidates/PromoteCandidatesCommandHandler.cs \
   src/hr-sat.Application/Features/Candidates/Delete/DeleteCandidateCommandHandler.cs \
   src/hr-sat.Application/Features/Vacancies/VacancyProgress.cs \
@@ -48,7 +49,7 @@ Specific functions mapped 1-to-1 in `VacancyLifecycle.tla`:
 | Atomicity (one step per command) | `VacancyWrite.ExecuteLockedAsync`, `AppDbContext.FindVacancyForUpdateAsync` (`SELECT ... FOR UPDATE`) |
 | `CloseVacancy`, `ReopenVacancy` | `Vacancy.Close`, `Vacancy.Reopen`, `VacancyLifecycleRules.Close`, `VacancyLifecycleRules.Reopen` |
 | `CloseRound`, `CreateRound` | `Vacancy.CloseRound`, `Vacancy.CreateRound`, `VacancyRoundRules.*`, `IntakeRound.Close` |
-| `UpsertScreeningRules` | `UpsertScreeningRulesCommandHandler.Handle`, `Vacancy.UpsertScreeningRules`, `ActiveRoundScreeningRefresher.RefreshAsync` |
+| `UpsertScreeningRules` | `UpsertScreeningRulesCommandHandler.Handle`, `Vacancy.UpsertScreeningRules`, `ActiveRoundScreeningRefresher.RefreshAsync`, `PreviewScreeningRulesQueryHandler.Handle` |
 | `ReviewCandidate` | `UpdateCandidateReviewCommandHandler.Handle`, `Vacancy.ReviewCandidate`, `Candidate.ApplyReview`, `CandidateReviewTransitions.Validate` |
 | `SetHireOutcome` | `UpdateCandidateOutcomeCommandHandler.Handle`, `Vacancy.SetCandidateHireOutcome`, `Vacancy.EnsureCanRecordHireOutcome`, `Candidate.SetHireOutcome`, `CandidateHireOutcomeTransitions.Calculate` |
 | `PromoteCandidate` | `PromoteCandidatesCommandHandler.Handle`, `Vacancy.PromoteCandidates`, `VacancyPromotionRules.ValidatePromotion`, `CandidatePromotionRules.CanBePromoted`, `Candidate.PromoteTo` |
@@ -72,7 +73,7 @@ Specific functions mapped 1-to-1 in `VacancyLifecycle.tla`:
 
 ## Scope, bounds, and assumptions
 
-- **Bounds:** 1 vacancy, `MaxRounds = 2` intake rounds (covers round closure, gap between rounds with no active round, opening a new round, and promotion across rounds), 1 form-sourced candidate, and a 2-state screening rule (`pass` vs `screen_out` against the candidate's fixed raw form cells). Total explored state space at the sync commit: 376 distinct states.
+- **Bounds:** 1 vacancy, `MaxRounds = 2` intake rounds (covers round closure, gap between rounds with no active round, opening a new round, and promotion across rounds), 1 form-sourced candidate, and a 2-state screening rule (`pass` vs `screen_out` against the candidate's fixed raw form cells). Total explored state space: 260 distinct states and 660 steps.
 - **Atomicity assumption:** Every write command executes inside `VacancyWrite.ExecuteLockedAsync` (`SELECT * FROM vacancy WHERE id = {id} FOR UPDATE`). If a new write handler bypasses `VacancyWrite.ExecuteLockedAsync`, inter-request races are NOT modeled here and must be checked separately.
 - **Out of scope:** Multi-candidate duplicate/resubmission merging (`FormImportPlan`), CSV parsing, Header Drift confirmation, candidate typed-detail provenance, email template rendering, and client UI locking.
 
@@ -82,30 +83,12 @@ Specific functions mapped 1-to-1 in `VacancyLifecycle.tla`:
 2. Run the pstack `/statechart` skill against `.github/skills/verify-vacancy-lifecycle/VacancyLifecycle.tla` using config `.github/skills/verify-vacancy-lifecycle/VacancyLifecycle.cfg` and view `.github/skills/verify-vacancy-lifecycle/VacancyLifecycle.view.mjs`, writing output to a fresh scratch directory outside the repository (for example `/tmp/verify-vacancy-lifecycle-<run>`).
 3. Read the `/statechart` report and Mermaid statechart:
    - Check which invariants pass and which fail.
-   - Compare any failing invariants against the **Known baseline findings** below.
-   - Any newly failing invariant or shorter/new bug path is a regression or a modeling drift.
+   - Compare any failing invariants against **Known baseline findings** below.
+   - Any failing invariant is a regression or a modeling drift.
 
-## Known baseline findings (at sync commit `216de4571106ba43fc9f04ac70eeabd1d710e649`)
+## Known baseline findings
 
-Two invariants **fail on the current codebase**. Both counterexamples were replayed step-for-step against the real C# command handlers (`UpdateCandidateReviewCommandHandler`, `UpdateCandidateOutcomeCommandHandler`, `UpsertScreeningRulesCommandHandler`), `VacancyProgress`, and `CandidateListReader` and confirmed to reproduce in production code. Do not weaken these invariants; keep them failing until the product bugs are fixed.
-
-### 1. `OutcomeRequiresShortlisted` breaks (3 steps)
-
-- **Code cause:** `Candidate.ApplyReview` (`src/hr-sat.Domain/Domain/Candidates/Candidate.cs:217`) checks `if (HireOutcome is CandidateHireOutcome.Hired or CandidateHireOutcome.Runaway)` and omits `CandidateHireOutcome.Declined`.
-- **Counterexample:**
-  1. Start with a candidate in open Round 1 (`reviewStatus = new`, `hireOutcome = none`).
-  2. HR shortlists the candidate (`UpdateCandidateReviewCommand(..., "shortlisted", null)`).
-  3. HR marks the candidate `declined` (`UpdateCandidateOutcomeCommand(..., "declined", null)`).
-  4. HR changes review status to `flagged` or `rejected` (`UpdateCandidateReviewCommand(..., "flagged", null)`). The call succeeds, leaving `reviewStatus = flagged`, `hireOutcome = declined`. `CandidateListReader` then reports `Counts.Declined = 0` because it filters `ReviewStatus == Shortlisted && HireOutcome == Declined`, and `contactability()` treats `(rejected, declined)` as contactable.
-
-### 2. `ActiveHiresConsistentWithVisibleList` breaks (3 steps)
-
-- **Code cause:** `UpsertScreeningRulesCommandHandler` -> `ActiveRoundScreeningRefresher.RefreshAsync` updates `ScreenedOut = true` on active-round form candidates even when `HireOutcome == Hired` (and `Candidate.ApplyReview` / `Candidate.SetHireOutcome` do not forbid reviewing/hiring a screened-out candidate), while `VacancyProgress.cs:37,72` counts `c.HireOutcome == CandidateHireOutcome.Hired` without `!c.ScreenedOut` whereas `CandidateListReader.cs:38-41` requires `!c.ScreenedOut`.
-- **Counterexample:**
-  1. Start with a passing form candidate in open Round 1 (`screenedOut = false`, `reviewStatus = new`, `hireOutcome = none`).
-  2. HR shortlists the candidate (`UpdateCandidateReviewCommand(..., "shortlisted", null)`).
-  3. HR marks the candidate `hired` (`UpdateCandidateOutcomeCommand(..., "hired", null)`).
-  4. HR saves a screening rule matching the candidate's form answer (`UpsertScreeningRulesCommand`). `ActiveRoundScreeningRefresher` sets `screenedOut = true`. `VacancyProgress.GetDetailsAsync` now reports `Progress.TotalCandidates = 0` and `Hiring.ActiveHires = 1` (can show `Filled`), while `CandidateListReader` reports `Counts.Hired = 0` and `Counts.ScreenedOut = 1`.
+None. All 9 invariants (`TypeOK`, `AtMostOneActiveRound`, `ClosedRoundNeverReopens`, `SettledRoundReviewDataImmutable`, `ClosedVacancyFrozen`, `PromotionEligibilityAndTarget`, `ScreenedOutCandidateNeverDeleted`, `OutcomeRequiresShortlisted`, and `ActiveHiresConsistentWithVisibleList`) plus `NoDeadlock` hold across all 260 reachable states (660 steps).
 
 ## Telling a real bug from a modeling error
 
@@ -114,11 +97,10 @@ Whenever `/statechart` reports a new invariant failure:
 1. Read the numbered shortest path in the `/statechart` report.
 2. Replay that exact sequence of commands step-by-step in a focused xUnit test using `TestDbContext` (`dotnet test tests/hr-sat.Tests/hr-sat.Tests.csproj --filter ...`) against the real handlers (`UpdateCandidateReviewCommandHandler`, `UpdateCandidateOutcomeCommandHandler`, `CloseIntakeRoundCommandHandler`, `CreateIntakeRoundCommandHandler`, `PromoteCandidatesCommandHandler`, `UpsertScreeningRulesCommandHandler`, `CloseVacancyCommandHandler`, `ReopenVacancyCommandHandler`, `DeleteCandidateCommandHandler`, `VacancyProgress`, `CandidateListReader`).
 3. **If the real code reproduces the failure:** it is a **real bug**. Report the counterexample in the code's terms and fix the code (or keep it reported as an open finding if you were not asked to fix it).
-4. **If the real code rejects one of the steps:** the TLA+ model omitted a guard that the real code enforces. Tighten the TLA+ action guard to match the exact C# guard, add the file:line comment in `VacancyLifecycle.tla`, and re-run `/statechart`.
+4. **If the real code rejects one of the steps:** the TLA+ model omitted a guard that the real code enforces. Tighten the TLA+ action guard to match the exact C# guard, update the covered-code table in this `SKILL.md` if needed, and re-run `/statechart`.
 
 ## Updating the verification after an intended change
 
-1. Edit `VacancyLifecycle.tla` so every modified handler's guard and state update matches the C# code line-for-line.
-2. If you fixed one of the known baseline findings above, remove it from **Known baseline findings** once `/statechart` confirms the invariant passes, and verify the invariant still fails on a scratch revert of your fix.
-3. Confirm all remaining invariants pass with `/statechart`.
-4. Only after confirming the model accurately describes every file in the coverage list at the new commit, update **Sync commit** in this `SKILL.md` and in the header comment of `VacancyLifecycle.tla`.
+1. Edit `VacancyLifecycle.tla` so every modified handler's guard and state update matches the C# code line-for-line. Keep `VacancyLifecycle.tla` comment-free.
+2. Confirm all 9 invariants pass with `/statechart` and update the explored state count in **Scope, bounds, and assumptions** and **Known baseline findings** to match TLC's output.
+3. Only after confirming the model accurately describes every file in the coverage list at the new commit, update **Sync commit** and the `git diff` base in this `SKILL.md`. This `SKILL.md` owns the sync commit; do not add a sync-commit header comment to `VacancyLifecycle.tla`.
