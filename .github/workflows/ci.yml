@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+      - name: Restore and audit NuGet packages
+        run: dotnet restore hr-sat.slnx --force-evaluate
+      - name: Run backend tests
+        run: dotnet test tests/hr-sat.Tests/hr-sat.Tests.csproj --no-restore
+
+  client:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/hr-sat.Client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: src/hr-sat.Client/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Audit npm packages
+        run: npm run audit
+      - name: Lint
+        run: npm run lint
+      - name: Type-check
+        run: npm run type-check
+      - name: Run client tests
+        run: npm run test
+      - name: Build
+        run: npm run build

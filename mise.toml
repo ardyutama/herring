@@ -40,3 +40,11 @@ run = ["[ -d node_modules ] || npm install", "npm run dev"]
 [tasks.dev]
 description = "Start PostgreSQL, the API, and the web client"
 depends = ["api", "client"]
+
+[tasks.audit]
+description = "Audit NuGet and npm dependencies for known vulnerabilities"
+run = '''
+set -eu
+dotnet restore hr-sat.slnx --force-evaluate
+npm --prefix src/hr-sat.Client run audit
+'''
