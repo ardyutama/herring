@@ -1,13 +1,13 @@
 using System.Text;
-using hr_sat.Application.Abstractions.Storage;
-using hr_sat.Domain;
-using hr_sat.Domain.Candidates;
-using hr_sat.Domain.EmailTemplates;
-using hr_sat.Domain.IntakeRounds;
-using hr_sat.Domain.Vacancies;
+using Herring.Application.Abstractions.Storage;
+using Herring.Domain;
+using Herring.Domain.Candidates;
+using Herring.Domain.EmailTemplates;
+using Herring.Domain.IntakeRounds;
+using Herring.Domain.Vacancies;
 using Microsoft.EntityFrameworkCore;
 
-namespace hr_sat.Infrastructure;
+namespace Herring.Infrastructure;
 
 public static class AppDbContextSeeder
 {

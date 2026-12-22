@@ -1,6 +1,6 @@
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Domain;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Domain;
 
-namespace hr_sat.Application.Features.Vacancies;
+namespace Herring.Application.Features.Vacancies;
 
 public sealed record CloseVacancyCommand(long Id) : ICommand<VacancyDetailsResponse>;

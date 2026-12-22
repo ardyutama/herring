@@ -1,7 +1,7 @@
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Domain.Vacancies;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Domain.Vacancies;
 
-namespace hr_sat.Application.Features.ScreeningRules.Preview;
+namespace Herring.Application.Features.ScreeningRules.Preview;
 
 public sealed record PreviewScreeningRulesQuery(
     long VacancyId,

@@ -1,11 +1,11 @@
-using hr_sat.Domain;
-using hr_sat.Domain.Candidates;
-using hr_sat.Domain.Candidates.FormResponses;
-using hr_sat.Domain.EmailTemplates;
-using hr_sat.Domain.IntakeRounds;
-using hr_sat.Domain.Vacancies.FormLayouts;
+using Herring.Domain;
+using Herring.Domain.Candidates;
+using Herring.Domain.Candidates.FormResponses;
+using Herring.Domain.EmailTemplates;
+using Herring.Domain.IntakeRounds;
+using Herring.Domain.Vacancies.FormLayouts;
 
-namespace hr_sat.Domain.Vacancies;
+namespace Herring.Domain.Vacancies;
 
 public sealed class Vacancy : Entity
 {

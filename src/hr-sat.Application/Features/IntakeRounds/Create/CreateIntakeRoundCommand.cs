@@ -1,7 +1,7 @@
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Application.Features.IntakeRounds;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Application.Features.IntakeRounds;
 
-namespace hr_sat.Application.Features.IntakeRounds.Create;
+namespace Herring.Application.Features.IntakeRounds.Create;
 
 public sealed record CreateIntakeRoundCommand(long VacancyId, string? Name)
     : ICommand<IntakeRoundResponse>;

@@ -1,9 +1,9 @@
-using hr_sat.Domain;
-using hr_sat.Domain.Candidates;
+using Herring.Domain;
+using Herring.Domain.Candidates;
 using Shouldly;
 using Xunit;
 
-namespace hr_sat.Tests;
+namespace Herring.Tests;
 
 public sealed class EnumParsingTests
 {

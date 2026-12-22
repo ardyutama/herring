@@ -1,7 +1,7 @@
-using hr_sat.Application.Features.Candidates.List;
-using hr_sat.Domain.Candidates;
+using Herring.Application.Features.Candidates.List;
+using Herring.Domain.Candidates;
 
-namespace hr_sat.Application.Features.Candidates.Shared;
+namespace Herring.Application.Features.Candidates.Shared;
 
 internal static class CandidateSummaryMapper
 {

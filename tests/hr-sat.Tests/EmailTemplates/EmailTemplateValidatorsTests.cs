@@ -1,9 +1,9 @@
-using hr_sat.Application.Features.EmailTemplates.Delete;
-using hr_sat.Application.Features.EmailTemplates.Upsert;
+using Herring.Application.Features.EmailTemplates.Delete;
+using Herring.Application.Features.EmailTemplates.Upsert;
 using Shouldly;
 using Xunit;
 
-namespace hr_sat.Tests.EmailTemplates;
+namespace Herring.Tests.EmailTemplates;
 
 public sealed class EmailTemplateValidatorsTests
 {

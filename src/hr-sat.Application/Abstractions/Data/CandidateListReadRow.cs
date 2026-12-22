@@ -1,6 +1,6 @@
-using hr_sat.Domain.Vacancies;
+using Herring.Domain.Vacancies;
 
-namespace hr_sat.Application.Abstractions.Data;
+namespace Herring.Application.Abstractions.Data;
 
 public sealed record CandidateListReadRow(
     long Id,

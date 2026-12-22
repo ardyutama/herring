@@ -1,6 +1,6 @@
-using hr_sat.Domain;
+using Herring.Domain;
 
-namespace hr_sat.Domain.EmailTemplates;
+namespace Herring.Domain.EmailTemplates;
 
 public sealed record EmailTemplateUpsertedDomainEvent(
     long VacancyId,

@@ -1,13 +1,13 @@
-using hr_sat.Domain.Candidates;
-using hr_sat.Domain.EmailTemplates;
-using hr_sat.Domain.IntakeRounds;
-using hr_sat.Domain.Vacancies;
-using hr_sat.Domain.Candidates.FormResponses;
-using hr_sat.Domain.Vacancies.FormLayouts;
+using Herring.Domain.Candidates;
+using Herring.Domain.EmailTemplates;
+using Herring.Domain.IntakeRounds;
+using Herring.Domain.Vacancies;
+using Herring.Domain.Candidates.FormResponses;
+using Herring.Domain.Vacancies.FormLayouts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
-namespace hr_sat.Application.Abstractions.Data;
+namespace Herring.Application.Abstractions.Data;
 
 public interface IApplicationDbContext
 {

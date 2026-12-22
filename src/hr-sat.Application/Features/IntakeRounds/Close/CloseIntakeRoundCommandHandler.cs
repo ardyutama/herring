@@ -1,10 +1,10 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Application.Features.Shared;
-using hr_sat.Domain;
+using Herring.Application.Abstractions.Data;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Application.Features.Shared;
+using Herring.Domain;
 using Microsoft.EntityFrameworkCore;
 
-namespace hr_sat.Application.Features.IntakeRounds.Close;
+namespace Herring.Application.Features.IntakeRounds.Close;
 
 internal sealed class CloseIntakeRoundCommandHandler(
     IApplicationDbContext dbContext,

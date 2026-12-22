@@ -1,4 +1,4 @@
-namespace hr_sat.Domain.Candidates;
+namespace Herring.Domain.Candidates;
 
 internal sealed record CandidateHireOutcomeTransition(
     CandidateHireOutcome Outcome,

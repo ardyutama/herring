@@ -1,11 +1,11 @@
 using FluentValidation.Results;
-using hr_sat.Application.Features.ScreeningRules.Preview;
-using hr_sat.Application.Features.ScreeningRules.Upsert;
-using hr_sat.Domain.Vacancies;
+using Herring.Application.Features.ScreeningRules.Preview;
+using Herring.Application.Features.ScreeningRules.Upsert;
+using Herring.Domain.Vacancies;
 using Shouldly;
 using Xunit;
 
-namespace hr_sat.Tests.ScreeningRules;
+namespace Herring.Tests.ScreeningRules;
 
 public sealed class ScreeningRulesValidatorTests
 {

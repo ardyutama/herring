@@ -1,8 +1,8 @@
-using hr_sat.Application.Features.Candidates.PromoteCandidates;
+using Herring.Application.Features.Candidates.PromoteCandidates;
 using Shouldly;
 using Xunit;
 
-namespace hr_sat.Tests.Candidates;
+namespace Herring.Tests.Candidates;
 
 public sealed class PromoteCandidatesValidatorsTests
 {

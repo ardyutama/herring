@@ -1,6 +1,6 @@
-using hr_sat.Domain.Vacancies.FormLayouts;
+using Herring.Domain.Vacancies.FormLayouts;
 
-namespace hr_sat.Application.Features.FormLayouts;
+namespace Herring.Application.Features.FormLayouts;
 
 public sealed record FormLayoutResponse(
     long Id,

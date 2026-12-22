@@ -1,9 +1,9 @@
-using hr_sat.Domain.IntakeRounds;
-using hr_sat.Domain.Vacancies;
+using Herring.Domain.IntakeRounds;
+using Herring.Domain.Vacancies;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace hr_sat.Infrastructure.Configurations;
+namespace Herring.Infrastructure.Configurations;
 
 internal sealed class IntakeRoundConfiguration : IEntityTypeConfiguration<IntakeRound>
 {

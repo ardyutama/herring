@@ -1,3 +1,3 @@
-namespace hr_sat.Domain;
+namespace Herring.Domain;
 
 public interface IDomainEvent;

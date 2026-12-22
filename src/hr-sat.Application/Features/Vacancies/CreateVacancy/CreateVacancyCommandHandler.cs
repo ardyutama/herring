@@ -1,9 +1,9 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Domain;
-using hr_sat.Domain.Vacancies;
+using Herring.Application.Abstractions.Data;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Domain;
+using Herring.Domain.Vacancies;
 
-namespace hr_sat.Application.Features.Vacancies;
+namespace Herring.Application.Features.Vacancies;
 
 internal sealed class CreateVacancyCommandHandler(IApplicationDbContext dbContext)
     : ICommandHandler<CreateVacancyCommand, VacancyDetailsResponse>

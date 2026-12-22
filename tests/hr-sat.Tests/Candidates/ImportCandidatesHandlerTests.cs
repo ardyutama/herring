@@ -1,12 +1,12 @@
 using System.Text;
-using hr_sat.Application.Features.Candidates.Import;
-using hr_sat.Domain;
+using Herring.Application.Features.Candidates.Import;
+using Herring.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Shouldly;
 using Xunit;
 
-namespace hr_sat.Tests.Candidates;
+namespace Herring.Tests.Candidates;
 
 public sealed class ImportCandidatesHandlerTests
 {
@@ -63,7 +63,7 @@ public sealed class ImportCandidatesHandlerTests
             CancellationToken.None);
 
         result.IsFailure.ShouldBeTrue();
-        result.Error.ShouldBe(hr_sat.Domain.Vacancies.VacancyErrors.NotFound(999));
+        result.Error.ShouldBe(Herring.Domain.Vacancies.VacancyErrors.NotFound(999));
     }
 
     [Fact]

@@ -1,8 +1,8 @@
-using hr_sat.Application.Abstractions.Data;
+using Herring.Application.Abstractions.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace hr_sat.Infrastructure.Configurations;
+namespace Herring.Infrastructure.Configurations;
 
 internal sealed class PendingFileDeletionConfiguration : IEntityTypeConfiguration<PendingFileDeletion>
 {

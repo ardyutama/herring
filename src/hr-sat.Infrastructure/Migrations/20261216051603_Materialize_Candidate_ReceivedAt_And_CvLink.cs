@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace hr_sat.Infrastructure.Migrations
+namespace Herring.Infrastructure.Migrations
 {
     /// <inheritdoc />
     public partial class Materialize_Candidate_ReceivedAt_And_CvLink : Migration

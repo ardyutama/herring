@@ -1,6 +1,6 @@
-using hr_sat.Domain;
+using Herring.Domain;
 
-namespace hr_sat.Domain.Vacancies;
+namespace Herring.Domain.Vacancies;
 
 internal static class VacancyDefinitionRules
 {

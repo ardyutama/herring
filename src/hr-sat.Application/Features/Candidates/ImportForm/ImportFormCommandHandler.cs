@@ -1,12 +1,12 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Application.Features.Shared;
-using hr_sat.Domain;
-using hr_sat.Domain.Candidates;
-using hr_sat.Domain.IntakeRounds;
-using hr_sat.Domain.Vacancies;
+using Herring.Application.Abstractions.Data;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Application.Features.Shared;
+using Herring.Domain;
+using Herring.Domain.Candidates;
+using Herring.Domain.IntakeRounds;
+using Herring.Domain.Vacancies;
 
-namespace hr_sat.Application.Features.Candidates.ImportForm;
+namespace Herring.Application.Features.Candidates.ImportForm;
 
 internal sealed class ImportFormCommandHandler(
     IApplicationDbContext dbContext,

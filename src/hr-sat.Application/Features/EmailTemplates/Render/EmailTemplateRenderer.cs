@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace hr_sat.Application.Features.EmailTemplates.Render;
+namespace Herring.Application.Features.EmailTemplates.Render;
 
 internal static partial class EmailTemplateRenderer
 {

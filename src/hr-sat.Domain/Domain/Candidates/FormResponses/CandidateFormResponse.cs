@@ -1,6 +1,6 @@
-using hr_sat.Domain;
+using Herring.Domain;
 
-namespace hr_sat.Domain.Candidates.FormResponses;
+namespace Herring.Domain.Candidates.FormResponses;
 
 public sealed class CandidateFormResponse : Entity
 {

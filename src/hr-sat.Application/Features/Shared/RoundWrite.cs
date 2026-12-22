@@ -1,10 +1,10 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Domain;
-using hr_sat.Domain.IntakeRounds;
-using hr_sat.Domain.Vacancies;
+using Herring.Application.Abstractions.Data;
+using Herring.Domain;
+using Herring.Domain.IntakeRounds;
+using Herring.Domain.Vacancies;
 using Microsoft.EntityFrameworkCore;
 
-namespace hr_sat.Application.Features.Shared;
+namespace Herring.Application.Features.Shared;
 
 internal static class RoundWrite
 {

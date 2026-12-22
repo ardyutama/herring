@@ -1,8 +1,8 @@
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Application.Features.Candidates;
-using hr_sat.Application.Features.Candidates.UpdateNotes;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Application.Features.Candidates;
+using Herring.Application.Features.Candidates.UpdateNotes;
 
-namespace hr_sat.Web.Api.Endpoints.Candidates;
+namespace Herring.Web.Api.Endpoints.Candidates;
 
 internal sealed class UpdateNotes : IEndpoint
 {

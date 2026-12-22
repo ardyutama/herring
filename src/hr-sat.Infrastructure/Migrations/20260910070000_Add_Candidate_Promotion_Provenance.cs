@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace hr_sat.Infrastructure.Migrations;
+namespace Herring.Infrastructure.Migrations;
 
 public partial class Add_Candidate_Promotion_Provenance : Migration
 {

@@ -1,4 +1,4 @@
-namespace hr_sat.Infrastructure.Storage;
+namespace Herring.Infrastructure.Storage;
 
 public sealed class PrivateFileStorageOptions
 {

@@ -1,10 +1,10 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Application.Features.Shared;
-using hr_sat.Domain;
-using hr_sat.Domain.EmailTemplates;
+using Herring.Application.Abstractions.Data;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Application.Features.Shared;
+using Herring.Domain;
+using Herring.Domain.EmailTemplates;
 
-namespace hr_sat.Application.Features.EmailTemplates.Upsert;
+namespace Herring.Application.Features.EmailTemplates.Upsert;
 
 internal sealed class UpsertEmailTemplateCommandHandler(IApplicationDbContext dbContext)
     : ICommandHandler<UpsertEmailTemplateCommand, EmailTemplateResponse>

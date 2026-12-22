@@ -1,16 +1,16 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Features.Candidates.Shared;
-using hr_sat.Application.Features.Candidates.UpdateOutcome;
-using hr_sat.Application.Features.Candidates.UpdateReview;
-using hr_sat.Domain;
-using hr_sat.Domain.Candidates;
-using hr_sat.Domain.Candidates.FormResponses;
-using hr_sat.Domain.Vacancies;
-using hr_sat.Domain.Vacancies.FormLayouts;
+using Herring.Application.Abstractions.Data;
+using Herring.Application.Features.Candidates.Shared;
+using Herring.Application.Features.Candidates.UpdateOutcome;
+using Herring.Application.Features.Candidates.UpdateReview;
+using Herring.Domain;
+using Herring.Domain.Candidates;
+using Herring.Domain.Candidates.FormResponses;
+using Herring.Domain.Vacancies;
+using Herring.Domain.Vacancies.FormLayouts;
 using Shouldly;
 using Xunit;
 
-namespace hr_sat.Tests.Candidates;
+namespace Herring.Tests.Candidates;
 
 public sealed class HireOutcomeTests
 {

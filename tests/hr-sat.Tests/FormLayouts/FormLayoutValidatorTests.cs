@@ -1,10 +1,10 @@
-using hr_sat.Application.Features.FormLayouts.Upsert;
-using hr_sat.Domain.Vacancies;
-using hr_sat.Domain.Vacancies.FormLayouts;
+using Herring.Application.Features.FormLayouts.Upsert;
+using Herring.Domain.Vacancies;
+using Herring.Domain.Vacancies.FormLayouts;
 using Shouldly;
 using Xunit;
 
-namespace hr_sat.Tests.FormLayouts;
+namespace Herring.Tests.FormLayouts;
 
 public sealed class FormLayoutValidatorTests
 {

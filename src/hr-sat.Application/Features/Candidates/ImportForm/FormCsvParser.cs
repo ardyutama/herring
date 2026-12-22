@@ -3,9 +3,9 @@ using System.Text;
 using System.Text.RegularExpressions;
 using CsvHelper;
 using CsvHelper.Configuration;
-using hr_sat.Domain.Candidates.FormResponses;
+using Herring.Domain.Candidates.FormResponses;
 
-namespace hr_sat.Application.Features.Candidates.ImportForm;
+namespace Herring.Application.Features.Candidates.ImportForm;
 
 internal static partial class FormCsvParser
 {

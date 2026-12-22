@@ -1,6 +1,6 @@
 using FluentValidation;
 
-namespace hr_sat.Application.Features.Candidates.UpdateNotes;
+namespace Herring.Application.Features.Candidates.UpdateNotes;
 
 public sealed class UpdateCandidateNotesCommandValidator
     : AbstractValidator<UpdateCandidateNotesCommand>

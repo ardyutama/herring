@@ -1,4 +1,4 @@
-namespace hr_sat.Application.Abstractions.Data;
+namespace Herring.Application.Abstractions.Data;
 
 public interface ICandidateListReader
 {

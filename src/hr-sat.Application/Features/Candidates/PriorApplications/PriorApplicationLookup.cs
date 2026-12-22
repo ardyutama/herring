@@ -1,8 +1,8 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Domain.Candidates.FormResponses;
+using Herring.Application.Abstractions.Data;
+using Herring.Domain.Candidates.FormResponses;
 using Microsoft.EntityFrameworkCore;
 
-namespace hr_sat.Application.Features.Candidates.PriorApplications;
+namespace Herring.Application.Features.Candidates.PriorApplications;
 
 internal static class PriorApplicationLookup
 {

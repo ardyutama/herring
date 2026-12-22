@@ -1,15 +1,15 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Features.Candidates.PriorApplications;
-using hr_sat.Application.Features.Shared;
-using hr_sat.Domain;
-using hr_sat.Domain.Candidates;
-using hr_sat.Domain.Candidates.FormResponses;
-using hr_sat.Domain.IntakeRounds;
-using hr_sat.Domain.Vacancies;
-using hr_sat.Domain.Vacancies.FormLayouts;
+using Herring.Application.Abstractions.Data;
+using Herring.Application.Features.Candidates.PriorApplications;
+using Herring.Application.Features.Shared;
+using Herring.Domain;
+using Herring.Domain.Candidates;
+using Herring.Domain.Candidates.FormResponses;
+using Herring.Domain.IntakeRounds;
+using Herring.Domain.Vacancies;
+using Herring.Domain.Vacancies.FormLayouts;
 using Microsoft.EntityFrameworkCore;
 
-namespace hr_sat.Application.Features.Candidates.ImportForm;
+namespace Herring.Application.Features.Candidates.ImportForm;
 
 internal static class FormImportPipeline
 {

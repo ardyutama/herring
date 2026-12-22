@@ -1,4 +1,4 @@
-namespace hr_sat.Application.Abstractions.Data;
+namespace Herring.Application.Abstractions.Data;
 
 /// <summary>
 /// Operational record of a file that must be removed from private storage.

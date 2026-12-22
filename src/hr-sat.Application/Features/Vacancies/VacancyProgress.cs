@@ -1,9 +1,9 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Domain.Candidates;
-using hr_sat.Domain.Vacancies;
+using Herring.Application.Abstractions.Data;
+using Herring.Domain.Candidates;
+using Herring.Domain.Vacancies;
 using Microsoft.EntityFrameworkCore;
 
-namespace hr_sat.Application.Features.Vacancies;
+namespace Herring.Application.Features.Vacancies;
 
 internal static class VacancyProgress
 {

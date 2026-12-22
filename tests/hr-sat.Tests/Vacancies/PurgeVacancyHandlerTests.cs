@@ -1,10 +1,10 @@
-using hr_sat.Application.Features.Vacancies;
-using hr_sat.Tests.Candidates;
+using Herring.Application.Features.Vacancies;
+using Herring.Tests.Candidates;
 using Microsoft.EntityFrameworkCore;
 using Shouldly;
 using Xunit;
 
-namespace hr_sat.Tests.Vacancies;
+namespace Herring.Tests.Vacancies;
 
 public sealed class PurgeVacancyHandlerTests
 {

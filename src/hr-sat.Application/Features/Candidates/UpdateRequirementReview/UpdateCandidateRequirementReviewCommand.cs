@@ -1,7 +1,7 @@
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Application.Features.Candidates;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Application.Features.Candidates;
 
-namespace hr_sat.Application.Features.Candidates.UpdateRequirementReview;
+namespace Herring.Application.Features.Candidates.UpdateRequirementReview;
 
 public sealed record UpdateCandidateRequirementReviewCommand(
     long VacancyId,

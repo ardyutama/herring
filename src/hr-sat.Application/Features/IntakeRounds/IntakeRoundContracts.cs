@@ -1,6 +1,6 @@
-using hr_sat.Domain.IntakeRounds;
+using Herring.Domain.IntakeRounds;
 
-namespace hr_sat.Application.Features.IntakeRounds;
+namespace Herring.Application.Features.IntakeRounds;
 
 public sealed record IntakeRoundResponse(
     long Id,

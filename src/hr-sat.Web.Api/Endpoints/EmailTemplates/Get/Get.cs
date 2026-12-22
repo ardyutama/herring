@@ -1,8 +1,8 @@
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Application.Features.EmailTemplates;
-using hr_sat.Application.Features.EmailTemplates.Get;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Application.Features.EmailTemplates;
+using Herring.Application.Features.EmailTemplates.Get;
 
-namespace hr_sat.Web.Api.Endpoints.EmailTemplates;
+namespace Herring.Web.Api.Endpoints.EmailTemplates;
 
 internal sealed class Get : IEndpoint
 {

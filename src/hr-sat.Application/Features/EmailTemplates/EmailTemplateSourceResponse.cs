@@ -1,4 +1,4 @@
-namespace hr_sat.Application.Features.EmailTemplates;
+namespace Herring.Application.Features.EmailTemplates;
 
 public sealed record EmailTemplateSourceResponse(
     long VacancyId,

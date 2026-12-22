@@ -3,10 +3,10 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using hr_sat.Application.Features.FormLayouts;
+using Herring.Application.Features.FormLayouts;
 using Xunit;
 
-namespace hr_sat.Tests.FormLayouts;
+namespace Herring.Tests.FormLayouts;
 
 public sealed class FormLayoutTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {

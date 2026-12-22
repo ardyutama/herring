@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Xunit;
 
-namespace hr_sat.Tests;
+namespace Herring.Tests;
 
 public sealed class PurgeVacancyTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {

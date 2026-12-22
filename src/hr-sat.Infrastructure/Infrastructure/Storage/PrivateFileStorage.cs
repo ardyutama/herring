@@ -1,9 +1,9 @@
 using System.Security.Cryptography;
-using hr_sat.Application.Abstractions.Storage;
+using Herring.Application.Abstractions.Storage;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
-namespace hr_sat.Infrastructure.Storage;
+namespace Herring.Infrastructure.Storage;
 
 public sealed class PrivateFileStorage : IPrivateFileStorage
 {

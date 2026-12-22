@@ -1,7 +1,7 @@
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Application.Features.Candidates.Delete;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Application.Features.Candidates.Delete;
 
-namespace hr_sat.Web.Api.Endpoints.Candidates;
+namespace Herring.Web.Api.Endpoints.Candidates;
 
 internal sealed class Delete : IEndpoint
 {

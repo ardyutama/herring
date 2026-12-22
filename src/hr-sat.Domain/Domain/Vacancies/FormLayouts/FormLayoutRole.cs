@@ -1,4 +1,4 @@
-namespace hr_sat.Domain.Vacancies.FormLayouts;
+namespace Herring.Domain.Vacancies.FormLayouts;
 
 public enum FormLayoutRole
 {

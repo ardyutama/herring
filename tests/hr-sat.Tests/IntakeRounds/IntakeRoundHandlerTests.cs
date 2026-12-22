@@ -1,15 +1,15 @@
-using hr_sat.Application.Features.IntakeRounds;
-using hr_sat.Application.Features.IntakeRounds.Close;
-using hr_sat.Application.Features.IntakeRounds.Create;
-using hr_sat.Domain;
-using hr_sat.Domain.IntakeRounds;
-using hr_sat.Domain.Vacancies;
-using hr_sat.Tests.Candidates;
+using Herring.Application.Features.IntakeRounds;
+using Herring.Application.Features.IntakeRounds.Close;
+using Herring.Application.Features.IntakeRounds.Create;
+using Herring.Domain;
+using Herring.Domain.IntakeRounds;
+using Herring.Domain.Vacancies;
+using Herring.Tests.Candidates;
 using Microsoft.EntityFrameworkCore;
 using Shouldly;
 using Xunit;
 
-namespace hr_sat.Tests.IntakeRounds;
+namespace Herring.Tests.IntakeRounds;
 
 public sealed class IntakeRoundHandlerTests
 {

@@ -1,13 +1,13 @@
-using hr_sat.Application.Features.Candidates.List;
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Domain.Candidates;
-using hr_sat.Domain.IntakeRounds;
-using hr_sat.Domain.Vacancies;
+using Herring.Application.Features.Candidates.List;
+using Herring.Application.Abstractions.Data;
+using Herring.Domain.Candidates;
+using Herring.Domain.IntakeRounds;
+using Herring.Domain.Vacancies;
 using NSubstitute;
 using Shouldly;
 using Xunit;
 
-namespace hr_sat.Tests.Candidates;
+namespace Herring.Tests.Candidates;
 
 public sealed class ListCandidatesHandlerTests
 {

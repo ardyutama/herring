@@ -4,7 +4,7 @@ using System.Net.Http.Json;
 using System.Text;
 using Xunit;
 
-namespace hr_sat.Tests;
+namespace Herring.Tests;
 
 public sealed class ListCandidatesTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {

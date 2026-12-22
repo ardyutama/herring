@@ -1,6 +1,6 @@
 using FluentValidation;
 
-namespace hr_sat.Application.Features.Vacancies;
+namespace Herring.Application.Features.Vacancies;
 
 public sealed class CreateVacancyCommandValidator : AbstractValidator<CreateVacancyCommand>
 {

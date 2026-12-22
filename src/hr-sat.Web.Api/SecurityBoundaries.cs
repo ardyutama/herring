@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Primitives;
 
-namespace hr_sat.Web.Api;
+namespace Herring.Web.Api;
 
 internal static class SecurityBoundaries
 {

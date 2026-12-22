@@ -1,7 +1,7 @@
-using hr_sat.Domain;
-using hr_sat.Domain.Candidates.FormResponses;
+using Herring.Domain;
+using Herring.Domain.Candidates.FormResponses;
 
-namespace hr_sat.Domain.Candidates;
+namespace Herring.Domain.Candidates;
 
 internal static class CandidateDetailsRules
 {

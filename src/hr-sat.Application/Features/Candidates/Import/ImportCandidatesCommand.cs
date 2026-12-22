@@ -1,6 +1,6 @@
-using hr_sat.Application.Abstractions.Messaging;
+using Herring.Application.Abstractions.Messaging;
 
-namespace hr_sat.Application.Features.Candidates.Import;
+namespace Herring.Application.Features.Candidates.Import;
 
 public sealed record ImportCandidatesCommand(
     long VacancyId,

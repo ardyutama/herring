@@ -1,8 +1,8 @@
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Application.Features.IntakeRounds;
-using hr_sat.Application.Features.IntakeRounds.Create;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Application.Features.IntakeRounds;
+using Herring.Application.Features.IntakeRounds.Create;
 
-namespace hr_sat.Web.Api.Endpoints.IntakeRounds;
+namespace Herring.Web.Api.Endpoints.IntakeRounds;
 
 internal sealed class Create : IEndpoint
 {

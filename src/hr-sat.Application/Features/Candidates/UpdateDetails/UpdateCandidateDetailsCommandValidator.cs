@@ -1,7 +1,7 @@
 using FluentValidation;
-using hr_sat.Domain.Candidates.FormResponses;
+using Herring.Domain.Candidates.FormResponses;
 
-namespace hr_sat.Application.Features.Candidates.UpdateDetails;
+namespace Herring.Application.Features.Candidates.UpdateDetails;
 
 public sealed class UpdateCandidateDetailsCommandValidator
     : AbstractValidator<UpdateCandidateDetailsCommand>

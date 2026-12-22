@@ -1,7 +1,7 @@
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Application.Features.EmailTemplates.Delete;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Application.Features.EmailTemplates.Delete;
 
-namespace hr_sat.Web.Api.Endpoints.EmailTemplates;
+namespace Herring.Web.Api.Endpoints.EmailTemplates;
 
 internal sealed class Delete : IEndpoint
 {

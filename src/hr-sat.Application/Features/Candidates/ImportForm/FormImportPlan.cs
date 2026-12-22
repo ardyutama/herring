@@ -1,6 +1,6 @@
-using hr_sat.Application.Features.Candidates.PriorApplications;
+using Herring.Application.Features.Candidates.PriorApplications;
 
-namespace hr_sat.Application.Features.Candidates.ImportForm;
+namespace Herring.Application.Features.Candidates.ImportForm;
 
 internal sealed record FormImportPlan(
     IReadOnlyList<FormImportGroupPlan> Groups,

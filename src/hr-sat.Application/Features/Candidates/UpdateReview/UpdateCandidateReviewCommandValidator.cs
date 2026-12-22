@@ -1,8 +1,8 @@
 using FluentValidation;
-using hr_sat.Domain;
-using hr_sat.Domain.Candidates;
+using Herring.Domain;
+using Herring.Domain.Candidates;
 
-namespace hr_sat.Application.Features.Candidates.UpdateReview;
+namespace Herring.Application.Features.Candidates.UpdateReview;
 
 public sealed class UpdateCandidateReviewCommandValidator
     : AbstractValidator<UpdateCandidateReviewCommand>

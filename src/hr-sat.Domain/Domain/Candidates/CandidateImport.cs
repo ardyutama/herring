@@ -1,6 +1,6 @@
-using hr_sat.Domain;
+using Herring.Domain;
 
-namespace hr_sat.Domain.Candidates;
+namespace Herring.Domain.Candidates;
 
 internal static class CandidateImport
 {

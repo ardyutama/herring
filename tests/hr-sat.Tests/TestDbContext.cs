@@ -1,18 +1,18 @@
 using System.Text.Json;
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Domain.Candidates;
-using hr_sat.Domain.EmailTemplates;
-using hr_sat.Domain.IntakeRounds;
-using hr_sat.Domain.Vacancies;
-using hr_sat.Domain.Candidates.FormResponses;
-using hr_sat.Domain.Vacancies.FormLayouts;
+using Herring.Application.Abstractions.Data;
+using Herring.Domain.Candidates;
+using Herring.Domain.EmailTemplates;
+using Herring.Domain.IntakeRounds;
+using Herring.Domain.Vacancies;
+using Herring.Domain.Candidates.FormResponses;
+using Herring.Domain.Vacancies.FormLayouts;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
-namespace hr_sat.Tests.Candidates;
+namespace Herring.Tests.Candidates;
 
 internal sealed class TestDbContext : DbContext, IApplicationDbContext
 {

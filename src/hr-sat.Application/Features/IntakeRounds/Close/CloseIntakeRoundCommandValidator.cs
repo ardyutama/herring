@@ -1,6 +1,6 @@
 using FluentValidation;
 
-namespace hr_sat.Application.Features.IntakeRounds.Close;
+namespace Herring.Application.Features.IntakeRounds.Close;
 
 public sealed class CloseIntakeRoundCommandValidator : AbstractValidator<CloseIntakeRoundCommand>
 {

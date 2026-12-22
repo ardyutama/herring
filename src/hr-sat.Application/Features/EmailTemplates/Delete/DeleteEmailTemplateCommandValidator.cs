@@ -1,7 +1,7 @@
 using FluentValidation;
-using hr_sat.Domain.EmailTemplates;
+using Herring.Domain.EmailTemplates;
 
-namespace hr_sat.Application.Features.EmailTemplates.Delete;
+namespace Herring.Application.Features.EmailTemplates.Delete;
 
 public sealed class DeleteEmailTemplateCommandValidator
     : AbstractValidator<DeleteEmailTemplateCommand>

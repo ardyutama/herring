@@ -1,6 +1,6 @@
 using FluentValidation;
 
-namespace hr_sat.Application.Features.FormLayouts.Upsert;
+namespace Herring.Application.Features.FormLayouts.Upsert;
 
 public sealed class UpsertFormLayoutCommandValidator
     : AbstractValidator<UpsertFormLayoutCommand>

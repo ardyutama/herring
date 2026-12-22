@@ -5,11 +5,11 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using hr_sat.Infrastructure;
+using Herring.Infrastructure;
 
 #nullable disable
 
-namespace hr_sat.Infrastructure.Migrations
+namespace Herring.Infrastructure.Migrations
 {
     [DbContext(typeof(AppDbContext))]
     [Migration("20260901120000_AddPendingFileDeletion")]

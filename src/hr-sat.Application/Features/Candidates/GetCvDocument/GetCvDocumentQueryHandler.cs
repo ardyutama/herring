@@ -1,11 +1,11 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Application.Abstractions.Storage;
-using hr_sat.Domain;
-using hr_sat.Domain.Candidates;
+using Herring.Application.Abstractions.Data;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Application.Abstractions.Storage;
+using Herring.Domain;
+using Herring.Domain.Candidates;
 using Microsoft.EntityFrameworkCore;
 
-namespace hr_sat.Application.Features.Candidates.GetCvDocument;
+namespace Herring.Application.Features.Candidates.GetCvDocument;
 
 internal sealed class GetCvDocumentQueryHandler(
     IApplicationDbContext dbContext,

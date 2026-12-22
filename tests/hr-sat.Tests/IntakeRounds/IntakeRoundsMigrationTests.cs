@@ -1,10 +1,10 @@
-using hr_sat.Infrastructure;
+using Herring.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Testcontainers.PostgreSql;
 using Xunit;
 
-namespace hr_sat.Tests.IntakeRounds;
+namespace Herring.Tests.IntakeRounds;
 
 public sealed class IntakeRoundsMigrationTests : IAsyncLifetime
 {

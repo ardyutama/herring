@@ -1,10 +1,10 @@
 using System.Text.Json;
 using FluentValidation;
 using FluentValidation.Results;
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Domain;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Domain;
 
-namespace hr_sat.Application.Abstractions.Behaviors;
+namespace Herring.Application.Abstractions.Behaviors;
 
 internal sealed class ValidationDecorator<TCommand>(
     IEnumerable<IValidator<TCommand>> validators,

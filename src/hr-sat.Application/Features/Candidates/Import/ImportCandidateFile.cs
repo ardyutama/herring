@@ -1,4 +1,4 @@
-namespace hr_sat.Application.Features.Candidates.Import;
+namespace Herring.Application.Features.Candidates.Import;
 
 public sealed record ImportCandidateFile(
     string? FileName,

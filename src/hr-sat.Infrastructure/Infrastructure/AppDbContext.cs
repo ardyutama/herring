@@ -1,16 +1,16 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Domain;
-using hr_sat.Domain.Candidates;
-using hr_sat.Domain.Candidates.FormResponses;
-using hr_sat.Domain.EmailTemplates;
-using hr_sat.Domain.IntakeRounds;
-using hr_sat.Domain.Vacancies;
-using hr_sat.Domain.Vacancies.FormLayouts;
+using Herring.Application.Abstractions.Data;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Domain;
+using Herring.Domain.Candidates;
+using Herring.Domain.Candidates.FormResponses;
+using Herring.Domain.EmailTemplates;
+using Herring.Domain.IntakeRounds;
+using Herring.Domain.Vacancies;
+using Herring.Domain.Vacancies.FormLayouts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
-namespace hr_sat.Infrastructure;
+namespace Herring.Infrastructure;
 
 public sealed class AppDbContext(
     DbContextOptions<AppDbContext> options,

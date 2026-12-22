@@ -1,11 +1,11 @@
 using System.Security.Cryptography;
-using hr_sat.Application.Abstractions.Storage;
-using hr_sat.Application.Features.Candidates.Import;
-using hr_sat.Domain.Candidates;
-using hr_sat.Domain.Vacancies;
+using Herring.Application.Abstractions.Storage;
+using Herring.Application.Features.Candidates.Import;
+using Herring.Domain.Candidates;
+using Herring.Domain.Vacancies;
 using Microsoft.EntityFrameworkCore;
 
-namespace hr_sat.Tests.Candidates;
+namespace Herring.Tests.Candidates;
 
 internal static class CandidateTestData
 {

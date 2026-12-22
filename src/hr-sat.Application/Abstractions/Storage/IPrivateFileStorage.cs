@@ -1,4 +1,4 @@
-namespace hr_sat.Application.Abstractions.Storage;
+namespace Herring.Application.Abstractions.Storage;
 
 public interface IPrivateFileStorage
 {

@@ -1,6 +1,6 @@
-using hr_sat.Application.Features.Candidates;
+using Herring.Application.Features.Candidates;
 
-namespace hr_sat.Application.Features.Candidates.List;
+namespace Herring.Application.Features.Candidates.List;
 
 public sealed record CandidateSummaryResponse(
     long Id,

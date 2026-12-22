@@ -1,21 +1,21 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Features.Candidates.Shared;
-using hr_sat.Application.Features.Candidates.UpdateOutcome;
-using hr_sat.Application.Features.Candidates.UpdateReview;
-using hr_sat.Application.Features.ScreeningRules;
-using hr_sat.Application.Features.ScreeningRules.Upsert;
-using hr_sat.Application.Features.Vacancies;
-using hr_sat.Domain;
-using hr_sat.Domain.Candidates;
-using hr_sat.Domain.Candidates.FormResponses;
-using hr_sat.Domain.Vacancies;
-using hr_sat.Domain.Vacancies.FormLayouts;
-using hr_sat.Tests.Candidates;
+using Herring.Application.Abstractions.Data;
+using Herring.Application.Features.Candidates.Shared;
+using Herring.Application.Features.Candidates.UpdateOutcome;
+using Herring.Application.Features.Candidates.UpdateReview;
+using Herring.Application.Features.ScreeningRules;
+using Herring.Application.Features.ScreeningRules.Upsert;
+using Herring.Application.Features.Vacancies;
+using Herring.Domain;
+using Herring.Domain.Candidates;
+using Herring.Domain.Candidates.FormResponses;
+using Herring.Domain.Vacancies;
+using Herring.Domain.Vacancies.FormLayouts;
+using Herring.Tests.Candidates;
 using Microsoft.EntityFrameworkCore;
 using Shouldly;
 using Xunit;
 
-namespace hr_sat.Tests.ScreeningRules;
+namespace Herring.Tests.ScreeningRules;
 
 public sealed class UpsertScreeningRulesHandlerTests
 {

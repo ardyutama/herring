@@ -1,6 +1,6 @@
-using hr_sat.Domain;
+using Herring.Domain;
 
-namespace hr_sat.Domain.IntakeRounds;
+namespace Herring.Domain.IntakeRounds;
 
 public static class IntakeRoundErrors
 {

@@ -1,20 +1,20 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 using FluentValidation;
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Domain;
-using hr_sat.Infrastructure;
+using Herring.Application.Abstractions.Data;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Domain;
+using Herring.Infrastructure;
 using NetArchTest.Rules;
 using Xunit;
 
-namespace hr_sat.Tests.Architecture;
+namespace Herring.Tests.Architecture;
 
 public sealed partial class SliceArchitectureTests
 {
-    private const string ApplicationNamespace = "hr_sat.Application";
-    private const string InfrastructureNamespace = "hr_sat.Infrastructure";
-    private const string ApiNamespace = "hr_sat.Web.Api";
+    private const string ApplicationNamespace = "Herring.Application";
+    private const string InfrastructureNamespace = "Herring.Infrastructure";
+    private const string ApiNamespace = "Herring.Web.Api";
     private static readonly Assembly DomainAssembly = typeof(Entity).Assembly;
     private static readonly Assembly ApplicationAssembly = typeof(IApplicationDbContext).Assembly;
     private static readonly Assembly InfrastructureAssembly = typeof(AppDbContext).Assembly;
@@ -115,7 +115,7 @@ public sealed partial class SliceArchitectureTests
 
         Assert.True(
             violations.Count == 0,
-            $"Use hr_sat.Domain.EnumParsing.TryParseDefined<TEnum> instead of raw Enum.Parse/TryParse (CONTEXT.md: Enum Parsing). Found: {string.Join(", ", violations)}");
+            $"Use Herring.Domain.EnumParsing.TryParseDefined<TEnum> instead of raw Enum.Parse/TryParse (CONTEXT.md: Enum Parsing). Found: {string.Join(", ", violations)}");
     }
 
     [Fact]

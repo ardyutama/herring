@@ -1,6 +1,6 @@
 using FluentValidation;
 
-namespace hr_sat.Application.Features.Candidates.Delete;
+namespace Herring.Application.Features.Candidates.Delete;
 
 public sealed class DeleteCandidateCommandValidator : AbstractValidator<DeleteCandidateCommand>
 {

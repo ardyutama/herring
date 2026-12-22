@@ -3,12 +3,12 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using hr_sat.Application.Features.Candidates;
-using hr_sat.Application.Features.Candidates.ImportForm;
-using hr_sat.Application.Features.FormLayouts;
+using Herring.Application.Features.Candidates;
+using Herring.Application.Features.Candidates.ImportForm;
+using Herring.Application.Features.FormLayouts;
 using Xunit;
 
-namespace hr_sat.Tests.Candidates;
+namespace Herring.Tests.Candidates;
 
 public sealed class ImportFormTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {

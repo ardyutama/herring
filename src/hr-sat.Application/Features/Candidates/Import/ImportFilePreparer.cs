@@ -1,10 +1,10 @@
 using System.Security.Cryptography;
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Abstractions.Storage;
-using hr_sat.Domain.Candidates;
+using Herring.Application.Abstractions.Data;
+using Herring.Application.Abstractions.Storage;
+using Herring.Domain.Candidates;
 using Microsoft.Extensions.Logging;
 
-namespace hr_sat.Application.Features.Candidates.Import;
+namespace Herring.Application.Features.Candidates.Import;
 
 internal sealed class ImportFilePreparer(
     long roundId,

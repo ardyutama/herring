@@ -1,4 +1,4 @@
-namespace hr_sat.Web.Api.Endpoints.Vacancies;
+namespace Herring.Web.Api.Endpoints.Vacancies;
 
 internal sealed record UpdateRequest(
     string? Title,

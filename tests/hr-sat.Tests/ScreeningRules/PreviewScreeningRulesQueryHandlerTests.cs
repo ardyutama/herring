@@ -1,17 +1,17 @@
-using hr_sat.Application.Features.ScreeningRules;
-using hr_sat.Application.Features.ScreeningRules.Preview;
-using hr_sat.Domain;
-using hr_sat.Domain.Candidates;
-using hr_sat.Domain.Candidates.FormResponses;
-using hr_sat.Domain.IntakeRounds;
-using hr_sat.Domain.Vacancies;
-using hr_sat.Domain.Vacancies.FormLayouts;
-using hr_sat.Tests.Candidates;
+using Herring.Application.Features.ScreeningRules;
+using Herring.Application.Features.ScreeningRules.Preview;
+using Herring.Domain;
+using Herring.Domain.Candidates;
+using Herring.Domain.Candidates.FormResponses;
+using Herring.Domain.IntakeRounds;
+using Herring.Domain.Vacancies;
+using Herring.Domain.Vacancies.FormLayouts;
+using Herring.Tests.Candidates;
 using Microsoft.EntityFrameworkCore;
 using Shouldly;
 using Xunit;
 
-namespace hr_sat.Tests.ScreeningRules;
+namespace Herring.Tests.ScreeningRules;
 
 public sealed class PreviewScreeningRulesQueryHandlerTests
 {

@@ -1,13 +1,13 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Application.Features.Candidates.List;
-using hr_sat.Application.Features.Candidates.Shared;
-using hr_sat.Domain;
-using hr_sat.Domain.IntakeRounds;
-using hr_sat.Domain.Vacancies;
+using Herring.Application.Abstractions.Data;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Application.Features.Candidates.List;
+using Herring.Application.Features.Candidates.Shared;
+using Herring.Domain;
+using Herring.Domain.IntakeRounds;
+using Herring.Domain.Vacancies;
 using Microsoft.EntityFrameworkCore;
 
-namespace hr_sat.Application.Features.Candidates.MessagingSummary;
+namespace Herring.Application.Features.Candidates.MessagingSummary;
 
 internal sealed class GetMessagingSummaryQueryHandler(IApplicationDbContext dbContext)
     : IQueryHandler<GetMessagingSummaryQuery, IReadOnlyList<CandidateSummaryResponse>>

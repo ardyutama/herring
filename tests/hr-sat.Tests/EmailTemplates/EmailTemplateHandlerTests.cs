@@ -1,14 +1,14 @@
-using hr_sat.Application.Features.EmailTemplates.Delete;
-using hr_sat.Application.Features.EmailTemplates.Render;
-using hr_sat.Application.Features.EmailTemplates.Upsert;
-using hr_sat.Domain;
-using hr_sat.Domain.EmailTemplates;
-using hr_sat.Tests.Candidates;
+using Herring.Application.Features.EmailTemplates.Delete;
+using Herring.Application.Features.EmailTemplates.Render;
+using Herring.Application.Features.EmailTemplates.Upsert;
+using Herring.Domain;
+using Herring.Domain.EmailTemplates;
+using Herring.Tests.Candidates;
 using Microsoft.EntityFrameworkCore;
 using Shouldly;
 using Xunit;
 
-namespace hr_sat.Tests.EmailTemplates;
+namespace Herring.Tests.EmailTemplates;
 
 public sealed class EmailTemplateHandlerTests
 {

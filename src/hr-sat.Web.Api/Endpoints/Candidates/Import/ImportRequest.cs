@@ -1,8 +1,8 @@
-using hr_sat.Application.Features.Candidates.Import;
-using hr_sat.Domain;
-using hr_sat.Domain.Candidates;
+using Herring.Application.Features.Candidates.Import;
+using Herring.Domain;
+using Herring.Domain.Candidates;
 
-namespace hr_sat.Web.Api.Endpoints.Candidates;
+namespace Herring.Web.Api.Endpoints.Candidates;
 
 internal sealed class ImportRequest : IAsyncDisposable
 {

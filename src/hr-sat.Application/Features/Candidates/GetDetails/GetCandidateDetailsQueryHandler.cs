@@ -1,11 +1,11 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Domain;
-using hr_sat.Domain.Candidates;
+using Herring.Application.Abstractions.Data;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Domain;
+using Herring.Domain.Candidates;
 using Microsoft.EntityFrameworkCore;
-using hr_sat.Application.Features.Candidates;
+using Herring.Application.Features.Candidates;
 
-namespace hr_sat.Application.Features.Candidates.GetDetails;
+namespace Herring.Application.Features.Candidates.GetDetails;
 
 internal sealed class GetCandidateDetailsQueryHandler(IApplicationDbContext dbContext)
     : IQueryHandler<GetCandidateDetailsQuery, CandidateDetailsResponse>

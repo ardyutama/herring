@@ -2,11 +2,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using hr_sat.Infrastructure;
+using Herring.Infrastructure;
 
 #nullable disable
 
-namespace hr_sat.Infrastructure.Migrations;
+namespace Herring.Infrastructure.Migrations;
 
 [DbContext(typeof(AppDbContext))]
 [Migration("20260910070000_Add_Candidate_Promotion_Provenance")]

@@ -1,7 +1,7 @@
-using hr_sat.Domain;
-using hr_sat.Domain.IntakeRounds;
+using Herring.Domain;
+using Herring.Domain.IntakeRounds;
 
-namespace hr_sat.Domain.Vacancies;
+namespace Herring.Domain.Vacancies;
 
 internal static class VacancyRoundRules
 {

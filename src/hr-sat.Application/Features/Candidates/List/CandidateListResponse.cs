@@ -1,4 +1,4 @@
-namespace hr_sat.Application.Features.Candidates.List;
+namespace Herring.Application.Features.Candidates.List;
 
 public sealed record CandidateListResponse(
     IReadOnlyList<CandidateSummaryResponse> Items,

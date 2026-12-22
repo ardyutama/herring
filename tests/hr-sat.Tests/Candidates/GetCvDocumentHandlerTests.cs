@@ -1,10 +1,10 @@
-using hr_sat.Application.Abstractions.Storage;
-using hr_sat.Application.Features.Candidates.GetCvDocument;
+using Herring.Application.Abstractions.Storage;
+using Herring.Application.Features.Candidates.GetCvDocument;
 using NSubstitute;
 using Shouldly;
 using Xunit;
 
-namespace hr_sat.Tests.Candidates;
+namespace Herring.Tests.Candidates;
 
 public sealed class GetCvDocumentHandlerTests
 {
@@ -44,7 +44,7 @@ public sealed class GetCvDocumentHandlerTests
             CancellationToken.None);
 
         result.IsFailure.ShouldBeTrue();
-        result.Error.ShouldBe(hr_sat.Domain.Candidates.CandidateErrors.NotFound(999));
+        result.Error.ShouldBe(Herring.Domain.Candidates.CandidateErrors.NotFound(999));
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public sealed class GetCvDocumentHandlerTests
             CancellationToken.None);
 
         result.IsFailure.ShouldBeTrue();
-        result.Error.ShouldBe(hr_sat.Domain.Candidates.CandidateErrors.NotFound(document.Id));
+        result.Error.ShouldBe(Herring.Domain.Candidates.CandidateErrors.NotFound(document.Id));
     }
 
     [Fact]
@@ -82,6 +82,6 @@ public sealed class GetCvDocumentHandlerTests
             CancellationToken.None);
 
         result.IsFailure.ShouldBeTrue();
-        result.Error.ShouldBe(hr_sat.Domain.Candidates.CandidateErrors.NotFound(document.Id));
+        result.Error.ShouldBe(Herring.Domain.Candidates.CandidateErrors.NotFound(document.Id));
     }
 }

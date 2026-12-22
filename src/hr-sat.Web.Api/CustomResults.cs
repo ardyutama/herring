@@ -1,6 +1,6 @@
-using hr_sat.Domain;
+using Herring.Domain;
 
-namespace hr_sat.Web.Api;
+namespace Herring.Web.Api;
 
 public static class CustomResults
 {

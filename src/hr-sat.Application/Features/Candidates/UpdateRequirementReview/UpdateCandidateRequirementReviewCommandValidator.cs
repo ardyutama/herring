@@ -1,6 +1,6 @@
 using FluentValidation;
 
-namespace hr_sat.Application.Features.Candidates.UpdateRequirementReview;
+namespace Herring.Application.Features.Candidates.UpdateRequirementReview;
 
 public sealed class UpdateCandidateRequirementReviewCommandValidator
     : AbstractValidator<UpdateCandidateRequirementReviewCommand>

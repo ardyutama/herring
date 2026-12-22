@@ -1,4 +1,4 @@
-namespace hr_sat.Application.Features.Candidates;
+namespace Herring.Application.Features.Candidates;
 
 public sealed record CandidateDetailsResponse(
     long Id,

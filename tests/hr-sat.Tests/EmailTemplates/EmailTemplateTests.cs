@@ -4,7 +4,7 @@ using System.Net.Http.Json;
 using System.Text;
 using Xunit;
 
-namespace hr_sat.Tests.EmailTemplates;
+namespace Herring.Tests.EmailTemplates;
 
 public sealed class EmailTemplateTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {

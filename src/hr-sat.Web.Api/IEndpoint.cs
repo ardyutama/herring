@@ -1,4 +1,4 @@
-namespace hr_sat.Web.Api;
+namespace Herring.Web.Api;
 
 public interface IEndpoint
 {

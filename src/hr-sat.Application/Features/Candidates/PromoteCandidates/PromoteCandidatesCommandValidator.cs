@@ -1,6 +1,6 @@
 using FluentValidation;
 
-namespace hr_sat.Application.Features.Candidates.PromoteCandidates;
+namespace Herring.Application.Features.Candidates.PromoteCandidates;
 
 public sealed class PromoteCandidatesCommandValidator
     : AbstractValidator<PromoteCandidatesCommand>

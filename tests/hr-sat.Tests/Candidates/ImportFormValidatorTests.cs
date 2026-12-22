@@ -1,10 +1,10 @@
-using hr_sat.Application.Features.Candidates.ImportForm;
-using hr_sat.Domain.Vacancies;
-using hr_sat.Domain.Vacancies.FormLayouts;
+using Herring.Application.Features.Candidates.ImportForm;
+using Herring.Domain.Vacancies;
+using Herring.Domain.Vacancies.FormLayouts;
 using Shouldly;
 using Xunit;
 
-namespace hr_sat.Tests.Candidates;
+namespace Herring.Tests.Candidates;
 
 public sealed class ImportFormValidatorTests
 {

@@ -1,4 +1,4 @@
-namespace hr_sat.Domain.Candidates.FormResponses;
+namespace Herring.Domain.Candidates.FormResponses;
 
 public sealed record CandidateFormResponseData(
     IReadOnlyList<string> Cells,

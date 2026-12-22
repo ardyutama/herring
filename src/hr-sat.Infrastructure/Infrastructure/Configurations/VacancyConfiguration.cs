@@ -1,9 +1,9 @@
-using hr_sat.Domain.Vacancies;
-using hr_sat.Domain.Vacancies.FormLayouts;
+using Herring.Domain.Vacancies;
+using Herring.Domain.Vacancies.FormLayouts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace hr_sat.Infrastructure.Configurations;
+namespace Herring.Infrastructure.Configurations;
 
 internal sealed class VacancyConfiguration : IEntityTypeConfiguration<Vacancy>
 {

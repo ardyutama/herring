@@ -1,6 +1,6 @@
-namespace hr_sat.Domain.EmailTemplates;
+namespace Herring.Domain.EmailTemplates;
 
-using hr_sat.Domain;
+using Herring.Domain;
 
 internal static class EmailTemplateRules
 {

@@ -1,10 +1,10 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Domain.Candidates;
-using hr_sat.Domain.Vacancies;
-using hr_sat.Domain.Vacancies.FormLayouts;
+using Herring.Application.Abstractions.Data;
+using Herring.Domain.Candidates;
+using Herring.Domain.Vacancies;
+using Herring.Domain.Vacancies.FormLayouts;
 using Microsoft.EntityFrameworkCore;
 
-namespace hr_sat.Application.Features.Shared;
+namespace Herring.Application.Features.Shared;
 
 internal static class ActiveRoundScreeningRefresher
 {

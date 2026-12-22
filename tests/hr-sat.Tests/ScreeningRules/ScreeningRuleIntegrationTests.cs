@@ -6,7 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Xunit;
 
-namespace hr_sat.Tests.ScreeningRules;
+namespace Herring.Tests.ScreeningRules;
 
 public sealed class ScreeningRuleIntegrationTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {

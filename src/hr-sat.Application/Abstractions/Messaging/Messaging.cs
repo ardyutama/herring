@@ -1,6 +1,6 @@
-using hr_sat.Domain;
+using Herring.Domain;
 
-namespace hr_sat.Application.Abstractions.Messaging;
+namespace Herring.Application.Abstractions.Messaging;
 
 public interface ICommand;
 

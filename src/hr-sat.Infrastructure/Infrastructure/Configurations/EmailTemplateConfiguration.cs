@@ -1,9 +1,9 @@
-using hr_sat.Domain.EmailTemplates;
-using hr_sat.Domain.Vacancies;
+using Herring.Domain.EmailTemplates;
+using Herring.Domain.Vacancies;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace hr_sat.Infrastructure.Configurations;
+namespace Herring.Infrastructure.Configurations;
 
 internal sealed class EmailTemplateConfiguration : IEntityTypeConfiguration<EmailTemplate>
 {

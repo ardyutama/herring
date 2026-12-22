@@ -1,11 +1,11 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using hr_sat.Application;
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Abstractions.Storage;
-using hr_sat.Infrastructure;
-using hr_sat.Infrastructure.Storage;
-using hr_sat.Web.Api;
+using Herring.Application;
+using Herring.Application.Abstractions.Data;
+using Herring.Application.Abstractions.Storage;
+using Herring.Infrastructure;
+using Herring.Infrastructure.Storage;
+using Herring.Web.Api;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;

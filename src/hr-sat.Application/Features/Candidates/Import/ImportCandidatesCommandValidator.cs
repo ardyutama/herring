@@ -1,6 +1,6 @@
 using FluentValidation;
 
-namespace hr_sat.Application.Features.Candidates.Import;
+namespace Herring.Application.Features.Candidates.Import;
 
 public sealed class ImportCandidatesCommandValidator : AbstractValidator<ImportCandidatesCommand>
 {

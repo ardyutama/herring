@@ -1,8 +1,8 @@
-using hr_sat.Domain;
-using hr_sat.Domain.Vacancies;
-using hr_sat.Domain.Vacancies.FormLayouts;
+using Herring.Domain;
+using Herring.Domain.Vacancies;
+using Herring.Domain.Vacancies.FormLayouts;
 
-namespace hr_sat.Domain.Candidates;
+namespace Herring.Domain.Candidates;
 
 public static class CandidateErrors
 {

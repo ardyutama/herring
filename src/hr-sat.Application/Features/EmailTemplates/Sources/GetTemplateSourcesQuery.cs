@@ -1,6 +1,6 @@
-using hr_sat.Application.Abstractions.Messaging;
+using Herring.Application.Abstractions.Messaging;
 
-namespace hr_sat.Application.Features.EmailTemplates.Sources;
+namespace Herring.Application.Features.EmailTemplates.Sources;
 
 public sealed record GetTemplateSourcesQuery(long VacancyId, string? Kind)
     : IQuery<IReadOnlyList<EmailTemplateSourceResponse>>;

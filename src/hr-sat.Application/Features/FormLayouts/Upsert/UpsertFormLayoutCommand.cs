@@ -1,7 +1,7 @@
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Domain.Vacancies.FormLayouts;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Domain.Vacancies.FormLayouts;
 
-namespace hr_sat.Application.Features.FormLayouts.Upsert;
+namespace Herring.Application.Features.FormLayouts.Upsert;
 
 public sealed record UpsertFormLayoutCommand(
     long VacancyId,

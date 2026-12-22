@@ -1,4 +1,4 @@
-namespace hr_sat.Domain.Vacancies;
+namespace Herring.Domain.Vacancies;
 
 public sealed record ScreeningRuleMatch(
     int Index,

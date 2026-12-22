@@ -1,8 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using hr_sat.Domain.Vacancies;
+using Herring.Domain.Vacancies;
 
-namespace hr_sat.Web.Api;
+namespace Herring.Web.Api;
 
 internal sealed class ScreeningOperatorJsonConverter : JsonConverter<ScreeningOperator>
 {

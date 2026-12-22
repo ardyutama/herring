@@ -1,4 +1,4 @@
-namespace hr_sat.Domain.Candidates;
+namespace Herring.Domain.Candidates;
 
 public enum CandidateIntakeSource
 {

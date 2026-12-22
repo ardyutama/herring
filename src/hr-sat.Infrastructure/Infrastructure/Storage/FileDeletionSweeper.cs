@@ -1,11 +1,11 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Abstractions.Storage;
+using Herring.Application.Abstractions.Data;
+using Herring.Application.Abstractions.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace hr_sat.Infrastructure.Storage;
+namespace Herring.Infrastructure.Storage;
 
 /// <summary>
 /// Periodically converges private file storage with the database: processes

@@ -1,9 +1,9 @@
-using hr_sat.Domain.Vacancies;
-using hr_sat.Domain.Vacancies.FormLayouts;
+using Herring.Domain.Vacancies;
+using Herring.Domain.Vacancies.FormLayouts;
 using Shouldly;
 using Xunit;
 
-namespace hr_sat.Tests.ScreeningRules;
+namespace Herring.Tests.ScreeningRules;
 
 public sealed class ScreeningRuleSetTests
 {

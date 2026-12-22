@@ -1,11 +1,11 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Domain;
-using hr_sat.Domain.Candidates;
-using hr_sat.Domain.Vacancies;
+using Herring.Application.Abstractions.Data;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Domain;
+using Herring.Domain.Candidates;
+using Herring.Domain.Vacancies;
 using Microsoft.EntityFrameworkCore;
 
-namespace hr_sat.Application.Features.ScreeningRules.Preview;
+namespace Herring.Application.Features.ScreeningRules.Preview;
 
 internal sealed class PreviewScreeningRulesQueryHandler(IApplicationDbContext dbContext)
     : IQueryHandler<PreviewScreeningRulesQuery, ScreeningRulesPreviewResponse>

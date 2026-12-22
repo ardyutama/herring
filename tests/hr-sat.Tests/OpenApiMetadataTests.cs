@@ -2,7 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Xunit;
 
-namespace hr_sat.Tests;
+namespace Herring.Tests;
 
 public sealed class OpenApiMetadataTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {

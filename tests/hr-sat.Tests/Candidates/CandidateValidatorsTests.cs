@@ -1,13 +1,13 @@
-using hr_sat.Application.Features.Candidates.Delete;
-using hr_sat.Application.Features.Candidates.Import;
-using hr_sat.Application.Features.Candidates.UpdateDetails;
-using hr_sat.Application.Features.Candidates.UpdateNotes;
-using hr_sat.Application.Features.Candidates.UpdateOutcome;
-using hr_sat.Application.Features.Candidates.UpdateReview;
+using Herring.Application.Features.Candidates.Delete;
+using Herring.Application.Features.Candidates.Import;
+using Herring.Application.Features.Candidates.UpdateDetails;
+using Herring.Application.Features.Candidates.UpdateNotes;
+using Herring.Application.Features.Candidates.UpdateOutcome;
+using Herring.Application.Features.Candidates.UpdateReview;
 using Shouldly;
 using Xunit;
 
-namespace hr_sat.Tests.Candidates;
+namespace Herring.Tests.Candidates;
 
 public sealed class CandidateValidatorsTests
 {

@@ -1,8 +1,8 @@
-using hr_sat.Domain.Candidates;
+using Herring.Domain.Candidates;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace hr_sat.Infrastructure.Configurations;
+namespace Herring.Infrastructure.Configurations;
 
 internal sealed class CvDocumentConfiguration : IEntityTypeConfiguration<CvDocument>
 {

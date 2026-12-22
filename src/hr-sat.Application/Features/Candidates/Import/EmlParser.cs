@@ -1,6 +1,6 @@
 using MimeKit;
 
-namespace hr_sat.Application.Features.Candidates.Import;
+namespace Herring.Application.Features.Candidates.Import;
 
 internal static class EmlParser
 {

@@ -1,7 +1,7 @@
 using FluentValidation;
-using hr_sat.Domain.Vacancies;
+using Herring.Domain.Vacancies;
 
-namespace hr_sat.Application.Features.ScreeningRules.Preview;
+namespace Herring.Application.Features.ScreeningRules.Preview;
 
 public sealed class PreviewScreeningRulesQueryValidator
     : AbstractValidator<PreviewScreeningRulesQuery>

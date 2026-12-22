@@ -1,7 +1,7 @@
 using FluentValidation;
-using hr_sat.Domain.Vacancies;
+using Herring.Domain.Vacancies;
 
-namespace hr_sat.Application.Features.ScreeningRules.Upsert;
+namespace Herring.Application.Features.ScreeningRules.Upsert;
 
 public sealed class UpsertScreeningRulesCommandValidator
     : AbstractValidator<UpsertScreeningRulesCommand>

@@ -1,6 +1,6 @@
-using hr_sat.Domain.Vacancies;
+using Herring.Domain.Vacancies;
 
-namespace hr_sat.Application.Features.ScreeningRules;
+namespace Herring.Application.Features.ScreeningRules;
 
 public sealed record ScreeningRuleSetResponse(
     long Id,

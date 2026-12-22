@@ -5,11 +5,11 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using hr_sat.Infrastructure;
+using Herring.Infrastructure;
 
 #nullable disable
 
-namespace hr_sat.Infrastructure.Migrations
+namespace Herring.Infrastructure.Migrations
 {
     [DbContext(typeof(AppDbContext))]
     [Migration("20261216051603_Materialize_Candidate_ReceivedAt_And_CvLink")]
@@ -25,7 +25,7 @@ namespace hr_sat.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("hr_sat.Application.Abstractions.Data.PendingFileDeletion", b =>
+            modelBuilder.Entity("Herring.Application.Abstractions.Data.PendingFileDeletion", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -56,7 +56,7 @@ namespace hr_sat.Infrastructure.Migrations
                         });
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.Candidates.Candidate", b =>
+            modelBuilder.Entity("Herring.Domain.Candidates.Candidate", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -258,7 +258,7 @@ namespace hr_sat.Infrastructure.Migrations
                         });
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.Candidates.CandidateRequirementReview", b =>
+            modelBuilder.Entity("Herring.Domain.Candidates.CandidateRequirementReview", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -295,7 +295,7 @@ namespace hr_sat.Infrastructure.Migrations
                         });
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.Candidates.CvDocument", b =>
+            modelBuilder.Entity("Herring.Domain.Candidates.CvDocument", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -366,7 +366,7 @@ namespace hr_sat.Infrastructure.Migrations
                         });
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.Candidates.FormResponses.CandidateFormResponse", b =>
+            modelBuilder.Entity("Herring.Domain.Candidates.FormResponses.CandidateFormResponse", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -428,7 +428,7 @@ namespace hr_sat.Infrastructure.Migrations
                         });
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.EmailTemplates.EmailTemplate", b =>
+            modelBuilder.Entity("Herring.Domain.EmailTemplates.EmailTemplate", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -472,7 +472,7 @@ namespace hr_sat.Infrastructure.Migrations
                         });
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.IntakeRounds.IntakeRound", b =>
+            modelBuilder.Entity("Herring.Domain.IntakeRounds.IntakeRound", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -516,7 +516,7 @@ namespace hr_sat.Infrastructure.Migrations
                         });
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.Vacancies.FormLayouts.FormLayout", b =>
+            modelBuilder.Entity("Herring.Domain.Vacancies.FormLayouts.FormLayout", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -553,7 +553,7 @@ namespace hr_sat.Infrastructure.Migrations
                         });
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.Vacancies.ScreeningRuleSet", b =>
+            modelBuilder.Entity("Herring.Domain.Vacancies.ScreeningRuleSet", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -583,7 +583,7 @@ namespace hr_sat.Infrastructure.Migrations
                         });
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.Vacancies.Vacancy", b =>
+            modelBuilder.Entity("Herring.Domain.Vacancies.Vacancy", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -636,7 +636,7 @@ namespace hr_sat.Infrastructure.Migrations
                         });
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.Vacancies.VacancyRequirement", b =>
+            modelBuilder.Entity("Herring.Domain.Vacancies.VacancyRequirement", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -683,94 +683,94 @@ namespace hr_sat.Infrastructure.Migrations
                         });
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.Candidates.Candidate", b =>
+            modelBuilder.Entity("Herring.Domain.Candidates.Candidate", b =>
                 {
-                    b.HasOne("hr_sat.Domain.IntakeRounds.IntakeRound", null)
+                    b.HasOne("Herring.Domain.IntakeRounds.IntakeRound", null)
                         .WithMany("Candidates")
                         .HasForeignKey("IntakeRoundId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.Candidates.CandidateRequirementReview", b =>
+            modelBuilder.Entity("Herring.Domain.Candidates.CandidateRequirementReview", b =>
                 {
-                    b.HasOne("hr_sat.Domain.Candidates.Candidate", null)
+                    b.HasOne("Herring.Domain.Candidates.Candidate", null)
                         .WithMany("RequirementReviews")
                         .HasForeignKey("CandidateId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("hr_sat.Domain.Vacancies.VacancyRequirement", null)
+                    b.HasOne("Herring.Domain.Vacancies.VacancyRequirement", null)
                         .WithMany()
                         .HasForeignKey("VacancyRequirementId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.Candidates.CvDocument", b =>
+            modelBuilder.Entity("Herring.Domain.Candidates.CvDocument", b =>
                 {
-                    b.HasOne("hr_sat.Domain.Candidates.Candidate", null)
+                    b.HasOne("Herring.Domain.Candidates.Candidate", null)
                         .WithMany("CvDocuments")
                         .HasForeignKey("CandidateId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.Candidates.FormResponses.CandidateFormResponse", b =>
+            modelBuilder.Entity("Herring.Domain.Candidates.FormResponses.CandidateFormResponse", b =>
                 {
-                    b.HasOne("hr_sat.Domain.Candidates.Candidate", null)
+                    b.HasOne("Herring.Domain.Candidates.Candidate", null)
                         .WithMany("FormResponses")
                         .HasForeignKey("CandidateId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.EmailTemplates.EmailTemplate", b =>
+            modelBuilder.Entity("Herring.Domain.EmailTemplates.EmailTemplate", b =>
                 {
-                    b.HasOne("hr_sat.Domain.Vacancies.Vacancy", null)
+                    b.HasOne("Herring.Domain.Vacancies.Vacancy", null)
                         .WithMany("EmailTemplates")
                         .HasForeignKey("VacancyId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.IntakeRounds.IntakeRound", b =>
+            modelBuilder.Entity("Herring.Domain.IntakeRounds.IntakeRound", b =>
                 {
-                    b.HasOne("hr_sat.Domain.Vacancies.Vacancy", null)
+                    b.HasOne("Herring.Domain.Vacancies.Vacancy", null)
                         .WithMany("Rounds")
                         .HasForeignKey("VacancyId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.Vacancies.FormLayouts.FormLayout", b =>
+            modelBuilder.Entity("Herring.Domain.Vacancies.FormLayouts.FormLayout", b =>
                 {
-                    b.HasOne("hr_sat.Domain.Vacancies.Vacancy", null)
+                    b.HasOne("Herring.Domain.Vacancies.Vacancy", null)
                         .WithOne("FormLayout")
-                        .HasForeignKey("hr_sat.Domain.Vacancies.FormLayouts.FormLayout", "VacancyId")
+                        .HasForeignKey("Herring.Domain.Vacancies.FormLayouts.FormLayout", "VacancyId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.Vacancies.ScreeningRuleSet", b =>
+            modelBuilder.Entity("Herring.Domain.Vacancies.ScreeningRuleSet", b =>
                 {
-                    b.HasOne("hr_sat.Domain.Vacancies.Vacancy", null)
+                    b.HasOne("Herring.Domain.Vacancies.Vacancy", null)
                         .WithOne("ScreeningRuleSet")
-                        .HasForeignKey("hr_sat.Domain.Vacancies.ScreeningRuleSet", "VacancyId")
+                        .HasForeignKey("Herring.Domain.Vacancies.ScreeningRuleSet", "VacancyId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.Vacancies.VacancyRequirement", b =>
+            modelBuilder.Entity("Herring.Domain.Vacancies.VacancyRequirement", b =>
                 {
-                    b.HasOne("hr_sat.Domain.Vacancies.Vacancy", null)
+                    b.HasOne("Herring.Domain.Vacancies.Vacancy", null)
                         .WithMany("Requirements")
                         .HasForeignKey("VacancyId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.Candidates.Candidate", b =>
+            modelBuilder.Entity("Herring.Domain.Candidates.Candidate", b =>
                 {
                     b.Navigation("CvDocuments");
 
@@ -779,12 +779,12 @@ namespace hr_sat.Infrastructure.Migrations
                     b.Navigation("RequirementReviews");
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.IntakeRounds.IntakeRound", b =>
+            modelBuilder.Entity("Herring.Domain.IntakeRounds.IntakeRound", b =>
                 {
                     b.Navigation("Candidates");
                 });
 
-            modelBuilder.Entity("hr_sat.Domain.Vacancies.Vacancy", b =>
+            modelBuilder.Entity("Herring.Domain.Vacancies.Vacancy", b =>
                 {
                     b.Navigation("EmailTemplates");
 

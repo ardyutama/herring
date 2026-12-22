@@ -1,12 +1,12 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Features.Candidates;
-using hr_sat.Application.Features.Candidates.PriorApplications;
-using hr_sat.Domain;
-using hr_sat.Domain.Candidates;
-using hr_sat.Domain.Candidates.FormResponses;
+using Herring.Application.Abstractions.Data;
+using Herring.Application.Features.Candidates;
+using Herring.Application.Features.Candidates.PriorApplications;
+using Herring.Domain;
+using Herring.Domain.Candidates;
+using Herring.Domain.Candidates.FormResponses;
 using Microsoft.EntityFrameworkCore;
 
-namespace hr_sat.Application.Features.Candidates.GetDetails;
+namespace Herring.Application.Features.Candidates.GetDetails;
 
 internal static class CandidateDetailsReader
 {

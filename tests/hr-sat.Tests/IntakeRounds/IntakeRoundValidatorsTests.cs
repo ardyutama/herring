@@ -1,9 +1,9 @@
-using hr_sat.Application.Features.IntakeRounds.Close;
-using hr_sat.Application.Features.IntakeRounds.Create;
+using Herring.Application.Features.IntakeRounds.Close;
+using Herring.Application.Features.IntakeRounds.Create;
 using Shouldly;
 using Xunit;
 
-namespace hr_sat.Tests.IntakeRounds;
+namespace Herring.Tests.IntakeRounds;
 
 public sealed class IntakeRoundValidatorsTests
 {

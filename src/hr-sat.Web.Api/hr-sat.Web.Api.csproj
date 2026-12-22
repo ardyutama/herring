@@ -4,7 +4,7 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RootNamespace>hr_sat.Web.Api</RootNamespace>
+    <RootNamespace>Herring.Web.Api</RootNamespace>
     <AssemblyName>hr-sat.Web.Api</AssemblyName>
     <UserSecretsId>53472d39-b76e-4cb3-8c69-6d028c932e7a</UserSecretsId>
   </PropertyGroup>

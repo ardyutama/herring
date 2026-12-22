@@ -1,6 +1,6 @@
-using hr_sat.Application.Abstractions.Messaging;
+using Herring.Application.Abstractions.Messaging;
 
-namespace hr_sat.Application.Features.EmailTemplates.Upsert;
+namespace Herring.Application.Features.EmailTemplates.Upsert;
 
 public sealed record UpsertEmailTemplateCommand(
     long VacancyId,

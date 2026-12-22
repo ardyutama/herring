@@ -1,7 +1,7 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Features.Candidates.List;
+using Herring.Application.Abstractions.Data;
+using Herring.Application.Features.Candidates.List;
 
-namespace hr_sat.Application.Features.Candidates.Shared;
+namespace Herring.Application.Features.Candidates.Shared;
 
 /// <summary>
 /// Maps the read seam's row shape to the candidate summary contract. Shared by

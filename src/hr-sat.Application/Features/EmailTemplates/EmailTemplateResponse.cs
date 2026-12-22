@@ -1,6 +1,6 @@
-using hr_sat.Domain.EmailTemplates;
+using Herring.Domain.EmailTemplates;
 
-namespace hr_sat.Application.Features.EmailTemplates;
+namespace Herring.Application.Features.EmailTemplates;
 
 public sealed record EmailTemplateResponse(
     long Id,

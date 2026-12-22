@@ -4,7 +4,7 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RootNamespace>hr_sat.Infrastructure</RootNamespace>
+    <RootNamespace>Herring.Infrastructure</RootNamespace>
     <AssemblyName>hr-sat.Infrastructure</AssemblyName>
   </PropertyGroup>
 

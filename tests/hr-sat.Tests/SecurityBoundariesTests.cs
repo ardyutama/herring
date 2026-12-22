@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using Xunit;
 
-namespace hr_sat.Tests;
+namespace Herring.Tests;
 
 public sealed class SecurityBoundariesTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {

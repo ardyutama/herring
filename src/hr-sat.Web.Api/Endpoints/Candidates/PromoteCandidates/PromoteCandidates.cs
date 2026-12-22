@@ -1,8 +1,8 @@
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Application.Features.Candidates.List;
-using hr_sat.Application.Features.Candidates.PromoteCandidates;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Application.Features.Candidates.List;
+using Herring.Application.Features.Candidates.PromoteCandidates;
 
-namespace hr_sat.Web.Api.Endpoints.Candidates;
+namespace Herring.Web.Api.Endpoints.Candidates;
 
 internal sealed class PromoteCandidates : IEndpoint
 {

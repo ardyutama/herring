@@ -1,6 +1,6 @@
-using hr_sat.Domain.Vacancies;
+using Herring.Domain.Vacancies;
 
-namespace hr_sat.Application.Features.Candidates;
+namespace Herring.Application.Features.Candidates;
 
 public sealed record CandidateScreeningResponse(
     bool ScreenedOut,

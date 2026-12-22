@@ -1,13 +1,13 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Application.Features.Shared;
-using hr_sat.Domain;
-using hr_sat.Domain.Candidates;
-using hr_sat.Domain.Vacancies;
-using hr_sat.Domain.Vacancies.FormLayouts;
+using Herring.Application.Abstractions.Data;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Application.Features.Shared;
+using Herring.Domain;
+using Herring.Domain.Candidates;
+using Herring.Domain.Vacancies;
+using Herring.Domain.Vacancies.FormLayouts;
 using Microsoft.EntityFrameworkCore;
 
-namespace hr_sat.Application.Features.FormLayouts.Upsert;
+namespace Herring.Application.Features.FormLayouts.Upsert;
 
 internal sealed class UpsertFormLayoutCommandHandler(IApplicationDbContext dbContext)
     : ICommandHandler<UpsertFormLayoutCommand, FormLayoutResponse>

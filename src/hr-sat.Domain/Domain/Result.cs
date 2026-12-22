@@ -1,4 +1,4 @@
-namespace hr_sat.Domain;
+namespace Herring.Domain;
 
 public class Result
 {

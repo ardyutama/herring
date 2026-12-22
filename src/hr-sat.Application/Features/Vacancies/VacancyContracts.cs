@@ -1,6 +1,6 @@
-using hr_sat.Domain.Vacancies;
+using Herring.Domain.Vacancies;
 
-namespace hr_sat.Application.Features.Vacancies;
+namespace Herring.Application.Features.Vacancies;
 
 public sealed record VacancyRequirementResponse(long Id, string Phrase, int Position);
 

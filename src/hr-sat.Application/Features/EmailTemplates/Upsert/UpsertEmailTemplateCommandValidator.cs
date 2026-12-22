@@ -1,7 +1,7 @@
 using FluentValidation;
-using hr_sat.Domain.EmailTemplates;
+using Herring.Domain.EmailTemplates;
 
-namespace hr_sat.Application.Features.EmailTemplates.Upsert;
+namespace Herring.Application.Features.EmailTemplates.Upsert;
 
 public sealed class UpsertEmailTemplateCommandValidator
     : AbstractValidator<UpsertEmailTemplateCommand>

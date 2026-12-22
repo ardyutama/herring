@@ -1,14 +1,14 @@
 using System.Text;
-using hr_sat.Application.Features.Candidates.ImportForm;
-using hr_sat.Domain;
-using hr_sat.Domain.Candidates;
-using hr_sat.Domain.Vacancies;
-using hr_sat.Domain.Vacancies.FormLayouts;
+using Herring.Application.Features.Candidates.ImportForm;
+using Herring.Domain;
+using Herring.Domain.Candidates;
+using Herring.Domain.Vacancies;
+using Herring.Domain.Vacancies.FormLayouts;
 using Microsoft.EntityFrameworkCore;
 using Shouldly;
 using Xunit;
 
-namespace hr_sat.Tests.Candidates;
+namespace Herring.Tests.Candidates;
 
 public sealed class ImportFormHandlerTests
 {

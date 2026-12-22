@@ -1,7 +1,7 @@
-using hr_sat.Domain;
-using hr_sat.Domain.Candidates;
+using Herring.Domain;
+using Herring.Domain.Candidates;
 
-namespace hr_sat.Domain.IntakeRounds;
+namespace Herring.Domain.IntakeRounds;
 
 public sealed class IntakeRound : Entity
 {

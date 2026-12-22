@@ -1,5 +1,5 @@
-using hr_sat.Application.Abstractions.Messaging;
+using Herring.Application.Abstractions.Messaging;
 
-namespace hr_sat.Application.Features.FormLayouts.Get;
+namespace Herring.Application.Features.FormLayouts.Get;
 
 public sealed record GetFormLayoutQuery(long VacancyId) : IQuery<FormLayoutResponse>;

@@ -1,6 +1,6 @@
-using hr_sat.Domain;
+using Herring.Domain;
 
-namespace hr_sat.Domain.Vacancies.FormLayouts;
+namespace Herring.Domain.Vacancies.FormLayouts;
 
 public static class FormLayoutErrors
 {

@@ -1,8 +1,8 @@
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Application.Features.FormLayouts;
-using hr_sat.Application.Features.FormLayouts.Upsert;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Application.Features.FormLayouts;
+using Herring.Application.Features.FormLayouts.Upsert;
 
-namespace hr_sat.Web.Api.Endpoints.FormLayouts;
+namespace Herring.Web.Api.Endpoints.FormLayouts;
 
 internal sealed class Upsert : IEndpoint
 {

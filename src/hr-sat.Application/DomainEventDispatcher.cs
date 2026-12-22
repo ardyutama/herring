@@ -1,8 +1,8 @@
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Domain;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Domain;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace hr_sat.Application;
+namespace Herring.Application;
 
 internal sealed class DomainEventDispatcher(IServiceProvider serviceProvider)
     : IDomainEventDispatcher

@@ -1,11 +1,11 @@
 using System.Text.Json;
-using hr_sat.Domain.Candidates;
-using hr_sat.Domain.Candidates.FormResponses;
+using Herring.Domain.Candidates;
+using Herring.Domain.Candidates.FormResponses;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace hr_sat.Infrastructure.Configurations;
+namespace Herring.Infrastructure.Configurations;
 
 internal sealed class CandidateFormResponseConfiguration : IEntityTypeConfiguration<CandidateFormResponse>
 {

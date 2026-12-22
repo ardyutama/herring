@@ -1,9 +1,9 @@
-using hr_sat.Application.Features.Candidates.ImportForm;
-using hr_sat.Application.Features.Candidates.PriorApplications;
+using Herring.Application.Features.Candidates.ImportForm;
+using Herring.Application.Features.Candidates.PriorApplications;
 using Shouldly;
 using Xunit;
 
-namespace hr_sat.Tests.Candidates;
+namespace Herring.Tests.Candidates;
 
 public sealed class ImportFormPlanTests
 {

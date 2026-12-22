@@ -1,8 +1,8 @@
-using hr_sat.Application.Abstractions.Data;
-using hr_sat.Application.Abstractions.Messaging;
-using hr_sat.Domain;
+using Herring.Application.Abstractions.Data;
+using Herring.Application.Abstractions.Messaging;
+using Herring.Domain;
 
-namespace hr_sat.Application.Features.Vacancies;
+namespace Herring.Application.Features.Vacancies;
 
 internal sealed class ListVacanciesQueryHandler(IApplicationDbContext dbContext)
     : IQueryHandler<ListVacanciesQuery, IReadOnlyList<VacancySummaryResponse>>

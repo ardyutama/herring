@@ -1,6 +1,6 @@
 using FluentValidation;
 
-namespace hr_sat.Application.Features.IntakeRounds.Create;
+namespace Herring.Application.Features.IntakeRounds.Create;
 
 public sealed class CreateIntakeRoundCommandValidator : AbstractValidator<CreateIntakeRoundCommand>
 {

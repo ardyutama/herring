@@ -1,4 +1,4 @@
-namespace hr_sat.Application.Features.Candidates.ImportForm;
+namespace Herring.Application.Features.Candidates.ImportForm;
 
 public sealed record ImportFormFile(
     string FileName,

@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace hr_sat.Infrastructure.Migrations
+namespace Herring.Infrastructure.Migrations
 {
     /// <inheritdoc />
     public partial class FormLayoutColumns_And_CandidateProvenance : Migration
