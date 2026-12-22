@@ -13,7 +13,7 @@
     <PackageReference Include="FluentValidation" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
-    <PackageReference Include="MimeKit" />
+    <PackageReference Include="MimeKit.Core" />
     <PackageReference Include="Scrutor" />
   </ItemGroup>
 
