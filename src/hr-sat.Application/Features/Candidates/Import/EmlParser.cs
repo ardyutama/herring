@@ -59,12 +59,7 @@ internal static class EmlParser
                 throw new InvalidDataException("The email contains too much PDF data.");
             }
 
-            var filename = Path.GetFileName(attachment.FileName);
-            if (string.IsNullOrWhiteSpace(filename))
-            {
-                filename = $"attachment-{attachments.Count + 1}.pdf";
-            }
-
+            var filename = SanitizePdfFilename(attachment.FileName, attachments.Count + 1);
             attachments.Add(new ParsedPdfAttachment(filename, content));
         }
 
@@ -75,6 +70,47 @@ internal static class EmlParser
             message.TextBody ?? message.HtmlBody,
             sentAt,
             attachments);
+    }
+
+    private static string SanitizePdfFilename(string? rawFileName, int attachmentNumber)
+    {
+        var fallback = $"attachment-{attachmentNumber}.pdf";
+        if (string.IsNullOrWhiteSpace(rawFileName))
+        {
+            return fallback;
+        }
+
+        var normalized = rawFileName.Replace('\\', '/');
+        var lastSlash = normalized.LastIndexOf('/');
+        var segment = lastSlash >= 0 ? normalized[(lastSlash + 1)..] : normalized;
+
+        var buffer = new char[segment.Length];
+        var length = 0;
+        foreach (var ch in segment)
+        {
+            if (ch < 0x20 || ch == 0x7F || ch is '"' or ';')
+            {
+                continue;
+            }
+
+            buffer[length++] = ch;
+        }
+
+        var cleaned = new string(buffer, 0, length).Trim().Trim('.');
+        if (string.IsNullOrWhiteSpace(cleaned))
+        {
+            return fallback;
+        }
+
+        if (cleaned.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            var stem = cleaned[..^4].TrimEnd('.');
+            return string.IsNullOrWhiteSpace(stem) ? fallback : $"{stem}.pdf";
+        }
+
+        var lastDot = cleaned.LastIndexOf('.');
+        var baseName = lastDot > 0 ? cleaned[..lastDot].TrimEnd('.') : cleaned;
+        return string.IsNullOrWhiteSpace(baseName) ? fallback : $"{baseName}.pdf";
     }
 
     private static bool HasPdfSignature(byte[] content) =>

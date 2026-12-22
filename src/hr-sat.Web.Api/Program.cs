@@ -49,6 +49,7 @@ builder.Services.Configure<FormOptions>(options =>
 
 var app = builder.Build();
 app.UseExceptionHandler();
+app.UseSecurityBoundaries();
 
 if (app.Environment.IsDevelopment())
 {

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { CandidateSummary } from '@/features/candidates/api'
 import {
+  clipboardText,
   filterCandidatesByAudience,
+  mailtoHref,
   partitionPreparedPool,
   preparedSummaryParts,
   sendScope,
@@ -122,5 +124,34 @@ describe('US-19: prepared message send scope & audience pool', () => {
       leftOutCount: 0,
       reasons: [],
     })
+  })
+
+  it('encodes reserved URI characters in mailto recipients so crafted emails cannot inject headers', () => {
+    const href = mailtoHref(
+      'applicant@example.com?bcc=evil@attacker.com&subject=Override,other@evil.com#frag',
+      'Interview invite',
+      'Hello there',
+    )
+
+    const [recipientPart, queryPart] = href.split('?')
+    expect(recipientPart).not.toContain('&')
+    expect(recipientPart).not.toContain(',')
+    expect(recipientPart).not.toContain('#')
+    expect(recipientPart).toBe(
+      'mailto:applicant@example.com%3Fbcc%3Devil@attacker.com%26subject%3DOverride%2Cother@evil.com%23frag',
+    )
+    expect(queryPart).toBe('subject=Interview%20invite&body=Hello%20there')
+  })
+
+  it('strips line breaks from recipient and subject in clipboard text', () => {
+    const text = clipboardText(
+      'applicant@example.com\r\nBcc: evil@attacker.com',
+      'Interview\nCc: evil@attacker.com',
+      'Body line 1\nBody line 2',
+    )
+
+    expect(text).toBe(
+      'To: applicant@example.com Bcc: evil@attacker.com\nSubject: Interview Cc: evil@attacker.com\n\nBody line 1\nBody line 2',
+    )
   })
 })

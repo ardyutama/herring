@@ -1,4 +1,3 @@
-/** Client-side input rules for the review flow; the server owns the business rules. */
 export const notesMaxLength = 4000
 export const candidateNameMaxLength = 300
 export const candidateEmailMaxLength = 320
@@ -17,6 +16,9 @@ export interface CandidateDetailsValidationErrors {
   contactPhone?: string
 }
 
+const STRICT_EMAIL_PATTERN =
+  /^[A-Za-z0-9.!$'*+/^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/
+
 export function candidateDetailsValidationErrors(
   fullName: string,
   contactEmail: string,
@@ -33,7 +35,7 @@ export function candidateDetailsValidationErrors(
     errors.contactEmail = 'Email is required.'
   } else if (
     contactEmail.trim().length > candidateEmailMaxLength ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim())
+    !STRICT_EMAIL_PATTERN.test(contactEmail.trim())
   ) {
     errors.contactEmail = 'Enter a valid email address.'
   }

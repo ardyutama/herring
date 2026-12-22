@@ -62,6 +62,25 @@ public sealed class CandidateDomainTests
         candidate.ContactEmail.ShouldBeNull();
     }
 
+    [Theory]
+    [InlineData("applicant@example.com?bcc=evil@attacker.com&subject=Override")]
+    [InlineData("applicant@example.com,evil@attacker.com")]
+    [InlineData("applicant@example.com#fragment")]
+    [InlineData("applicant@example.com\r\nBcc:evil@attacker.com")]
+    public void Domain_email_validation_rejects_uri_and_header_injection_characters(string craftedEmail)
+    {
+        CandidateFormIdentity.NormalizeEmail(craftedEmail).ShouldBeNull();
+
+        var candidate = CandidateTestData.CreateCandidate(1);
+        var result = candidate.UpdateDetails("Candidate Applicant", craftedEmail);
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error.ShouldBeOfType<ValidationError>()
+            .Errors["contactEmail"]
+            .ShouldContain("Email must be a valid email address.");
+        candidate.ContactEmail.ShouldBeNull();
+    }
+
     [Fact]
     public void Domain_notes_replace_and_trim_values_and_turn_whitespace_into_null()
     {

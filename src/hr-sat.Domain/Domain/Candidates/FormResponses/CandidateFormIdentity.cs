@@ -118,7 +118,9 @@ public static partial class CandidateFormIdentity
         return openIndex < 0;
     }
 
-    [GeneratedRegex(@"^[^\s@]+@[^\s@]+\.[^\s@]+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"^[A-Za-z0-9.!$'*+/^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$",
+        RegexOptions.CultureInvariant)]
     private static partial Regex EmailPattern();
 
     [GeneratedRegex(@"^\+?[0-9(][0-9\s\-().]*[0-9]$", RegexOptions.CultureInvariant)]
