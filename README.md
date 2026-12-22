@@ -14,38 +14,19 @@ In the review workspace, you read attached PDF CVs inline, record Manual Require
 
 ## Run locally
 
-Start PostgreSQL 18, the ASP.NET Core Web API (`http://localhost:5086`), and the Vue 3 Vite client (`http://localhost:5173`):
+Install the pinned .NET 11 and Node 24 toolchains, then start PostgreSQL 18, the ASP.NET Core Web API (`http://localhost:5086`), and the Vue 3 Vite client (`http://localhost:5173`):
 
 ```sh
+mise install
 mise run dev
 ```
 
-`mise run setup` runs automatically before starting PostgreSQL. It generates a local password in `secrets/db_password.txt` (gitignored) and syncs `ConnectionStrings:Database` into `dotnet user-secrets` for `src/Herring.Web.Api`.
+`mise run setup` runs automatically before starting PostgreSQL. It generates a local password in `secrets/db_password.txt` (gitignored) and syncs `ConnectionStrings:Database` (`Database=herring`) into `dotnet user-secrets` for `src/Herring.Web.Api`. In Development, startup applies EF Core migrations and seeds demo vacancies automatically.
 
 Stop PostgreSQL without removing data:
 
 ```sh
 mise run db:stop
-```
-
-### Migrating an older local PostgreSQL volume
-
-If you previously ran the pre-rename container (`hr-sat-dev`) with database `hr_sat`, PostgreSQL will not create database `herring` inside the existing `herring_postgres_data` volume. Stop any running API process, then pick one option.
-
-Reset to a fresh seeded local database:
-
-```sh
-docker rm -f hr-sat-dev
-docker volume rm herring_postgres_data
-mise run dev
-```
-
-Keep existing local data by renaming the database in place:
-
-```sh
-docker exec -e PGPASSWORD="$(tr -d '\r\n' < secrets/db_password.txt)" hr-sat-dev psql -U postgres -d postgres -c 'ALTER DATABASE hr_sat RENAME TO herring;'
-docker rm -f hr-sat-dev
-mise run dev
 ```
 
 ## Verify
