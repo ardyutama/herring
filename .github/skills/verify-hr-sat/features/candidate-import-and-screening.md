@@ -12,7 +12,7 @@ Candidate import and screening let HR upload `.eml` files or a Google Forms `.cs
 ## How to get to it (user POV)
 
 - Open an open vacancy with an active round on `/vacancies/:id` and click `Import candidates` in the header (or the empty-round import call to action).
-- After at least one form CSV has been mapped, click `Screening rules` in the `Screening` card or `Form layout` in the header.
+- After at least one form CSV has been mapped, click `Screening rules` in the `Screening` card or the `Edit layout` icon button inside the `Form layout` card.
 - Toggle `Show screened out` in the candidate toolbar.
 
 ## Driving it with control-hr-sat
@@ -62,5 +62,6 @@ Preconditions:
 - `Screening rules` starts disabled (`Import form responses to set up screening rules.`) until a CSV has established a Form Layout header snapshot.
 - Ordinal `0` is always Google Forms `Timestamp` and is never bound to a role.
 - `Show screened out` is disabled when `counts.screenedOut === 0`; add and save a matching rule before toggling it.
-- Screened-out form candidates never have a `Delete candidate` action — attempting to remove one via the API returns HTTP `409 Conflict` (`Candidates.ScreenedOut`).
+- Screened-out form candidates never have a `Delete candidate` action. Attempting to remove one via the API returns HTTP `409 Conflict` (`Candidates.ScreenedOut`).
+- Candidates with a recorded hire outcome (`hired`, `runaway`, or `declined`) are exempt from screening rules and never count as screened out in rule previews.
 - Clean up any temporary CSV file created under `/tmp/` once the verification finishes.
